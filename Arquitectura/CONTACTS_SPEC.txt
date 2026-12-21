@@ -1,0 +1,51 @@
+ESPECIFICACIÓN DE CONTACTS
+
+Nombre de colección: contacts
+Tipo de colección PocketBase: Base
+Propósito: guardar una amistad aceptada entre dos usuarios de Seraph Conn3ct.
+
+Campos
+
+id
+  Tipo: identificador del sistema
+  Generado automáticamente por PocketBase.
+
+user_a
+  Tipo: relation
+  Colección relacionada: users
+  Obligatorio: sí
+  Máximo de registros relacionados: 1
+
+user_b
+  Tipo: relation
+  Colección relacionada: users
+  Obligatorio: sí
+  Máximo de registros relacionados: 1
+
+created
+  Tipo: autodate
+  Asignar al crear el registro.
+
+updated
+  Tipo: autodate
+  Asignar al crear y al actualizar el registro.
+
+Reglas del modelo de datos
+
+- Una amistad se representa con un solo registro para ambos usuarios.
+- user_a y user_b deben ser usuarios distintos.
+- Ordenar los dos identificadores de forma consistente al guardar el par.
+- Mantener un índice único compuesto sobre user_a y user_b para evitar pares duplicados.
+- Para obtener los contactos de una persona, considerar los registros donde figure en cualquiera de los dos campos.
+
+Ejemplo conceptual
+
+id: contacto_1
+user_a: usuario_ana
+user_b: usuario_luis
+
+Alcance
+
+Esta colección guarda amistades aceptadas. Las invitaciones pendientes se representan por separado en invitations. La opción Amigos en común puede obtenerse a partir de los contactos compartidos. No hace falta una colección View para almacenar estas relaciones.
+
+La especificación describe el modelo de datos. El flujo de aceptación y la configuración del backend quedan por implementar.
