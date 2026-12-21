@@ -3,11 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/welcome/presentation/welcome_page.dart';
+import '../features/registration/presentation/registration_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (context, state) => const WelcomePage()),
+      GoRoute(
+        path: '/registro',
+        builder: (context, state) => const RegistrationPage(),
+      ),
     ],
   );
   ref.onDispose(router.dispose);
@@ -23,7 +28,8 @@ class SeraphApp extends ConsumerWidget {
       title: 'Seraph Conn3ct',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff4356a8)),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff2563eb)),
+        scaffoldBackgroundColor: const Color(0xfff4f7fc),
         useMaterial3: true,
       ),
       routerConfig: ref.watch(routerProvider),

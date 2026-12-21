@@ -12,22 +12,36 @@
 
 ## Etapa actual
 
-Etapa 1 verificada. La siguiente etapa aún no se ha iniciado.
+Etapa 2 en curso. Se verificó un módulo de dominio independiente en `backend/`.
+
+Se añadió una vista previa del formulario de registro con tema claro, botones azules y navegación desde la bienvenida. Incluye correo, contraseña y confirmación, con opción de mostrar u ocultar los campos de contraseña. El botón muestra un aviso de vista previa y todavía no crea cuentas.
+
+`dart format`, `flutter analyze` y `flutter test` finalizaron correctamente. Las 3 pruebas de interfaz pasaron, incluida la del aviso al pulsar **Crear cuenta**.
+
+- `lib/messaging.dart` convierte registros de mensajes y pagina en memoria por fecha e ID.
+- `lib/contacts.dart` calcula contactos compartidos a partir de amistades suministradas.
+- `test/messaging_test.dart` cubre orden, continuación, límites, fechas y contactos compartidos.
+- `dart format --output=none --set-exit-if-changed lib test`, `dart analyze` y `dart test` pasaron en `backend/` con 4 pruebas aprobadas.
 
 ## Pendientes y limitaciones
 
-- La pantalla inicial solo muestra la bienvenida. No hay funciones de cuentas, contactos ni mensajería implementadas en este proyecto.
+- La bienvenida permite abrir la vista previa del registro. La creación de cuentas, los contactos y la mensajería siguen pendientes de integración.
 - No se han verificado compilaciones nativas en Android o Windows.
 - La documentación menciona un backend previo cuya implementación no está presente en esta raíz.
+- El nuevo paquete no inicia un servidor ni se conecta a PocketBase. La integración y la paginación en la base de datos siguen pendientes.
+- No están implementados el registro, las sesiones, los permisos, las rutas del servidor ni la sincronización. No se considera un backend listo para producción.
 
 ## Decisiones técnicas
+
+- El registro será abierto a cualquier persona sin invitación. Las invitaciones para agregar contactos quedan como función independiente. Se actualizaron las especificaciones del producto, sin cambios en el servidor.
 
 - Se utiliza `material_ui` conforme a la indicación del analizador de la versión instalada de Flutter.
 - Se conserva `pb_schema.json` sin modificaciones.
 - La estructura inicial se limita a componentes que ya tienen uso.
+- La lógica de dominio recibe datos ya obtenidos y no decide permisos de acceso.
 
 ## Próximos pasos
 
-1. Revisar las especificaciones actualizadas, incluido `Arquitectura/CONTACTS_SPEC.txt`, y localizar el backend existente.
-2. Resolver las diferencias documentadas sobre el registro inicial antes de iniciar la siguiente etapa.
-3. Definir y verificar la siguiente etapa sin modificar el esquema existente.
+1. Integrar el módulo con la implementación del servidor y las consultas paginadas cuando esté disponible.
+2. Completar las funciones del servidor pendientes según la decisión de registro abierto.
+3. Verificar la integración con PocketBase y las pruebas de aceptación antes de cerrar la etapa. No crear etiqueta de etapa mientras siga incompleta.

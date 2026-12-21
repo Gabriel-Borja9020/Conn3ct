@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
@@ -32,6 +33,11 @@ class WelcomePage extends StatelessWidget {
                     'Mensajería para Android y Windows',
                     style: theme.textTheme.bodyLarge,
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 28),
+                  FilledButton(
+                    onPressed: () => context.go('/registro'),
+                    child: const Text('Soy nuevo en la plataforma'),
                   ),
                 ],
               ),
