@@ -16,6 +16,10 @@ Etapa 2 en curso. Se verificó un módulo de dominio independiente en `backend/`
 
 Se añadió una vista previa del formulario de registro con tema claro, botones azules y navegación desde la bienvenida. Incluye correo, contraseña y confirmación, con opción de mostrar u ocultar los campos de contraseña. El botón muestra un aviso de vista previa y todavía no crea cuentas.
 
+Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la lista y el chat al ancho disponible y permite escribir mensajes temporales en memoria. Los datos se pierden al reiniciar la aplicación y no se envían a PocketBase.
+
+`flutter analyze` pasó sin incidencias y `flutter test` aprobó 5 pruebas. También se completó `flutter build windows --debug` y se generó `build/windows/x64/runner/Debug/seraph_conn3ct.exe`.
+
 `dart format`, `flutter analyze` y `flutter test` finalizaron correctamente. Las 3 pruebas de interfaz pasaron, incluida la del aviso al pulsar **Crear cuenta**.
 
 - `lib/messaging.dart` convierte registros de mensajes y pagina en memoria por fecha e ID.
@@ -26,7 +30,7 @@ Se añadió una vista previa del formulario de registro con tema claro, botones 
 ## Pendientes y limitaciones
 
 - La bienvenida permite abrir la vista previa del registro. La creación de cuentas, los contactos y la mensajería siguen pendientes de integración.
-- No se han verificado compilaciones nativas en Android o Windows.
+- La compilación Windows en modo debug fue verificada. Android sigue pendiente de verificación nativa.
 - La documentación menciona un backend previo cuya implementación no está presente en esta raíz.
 - El nuevo paquete no inicia un servidor ni se conecta a PocketBase. La integración y la paginación en la base de datos siguen pendientes.
 - No están implementados el registro, las sesiones, los permisos, las rutas del servidor ni la sincronización. No se considera un backend listo para producción.

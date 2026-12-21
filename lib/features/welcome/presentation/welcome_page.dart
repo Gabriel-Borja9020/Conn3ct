@@ -39,6 +39,11 @@ class WelcomePage extends StatelessWidget {
                     onPressed: () => context.go('/registro'),
                     child: const Text('Soy nuevo en la plataforma'),
                   ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () => context.go('/chat-demo'),
+                    child: const Text('Explorar chat de muestra'),
+                  ),
                 ],
               ),
             ),
