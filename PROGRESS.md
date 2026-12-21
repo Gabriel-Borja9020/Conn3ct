@@ -26,6 +26,8 @@ El JSON disponible no declara fecha de creación para `messages`. Por eso la vis
 
 `flutter analyze` pasó sin incidencias y las 9 pruebas de Flutter pasaron.
 
+Se recompiló Windows en modos Debug y Release después de integrar la lectura de conversaciones. Ambas compilaciones terminaron correctamente. La carpeta distribuible es `build/windows/x64/runner/Release/` completa.
+
 La comprobación de salud inicial verificó la comunicación básica con el servidor.
 
 `flutter analyze` pasó sin incidencias y `flutter test` aprobó 5 pruebas. También se completó `flutter build windows --debug` y se generó `build/windows/x64/runner/Debug/seraph_conn3ct.exe`.
