@@ -3,7 +3,7 @@
 
 ## Cambio solicitado el 2026-12-20
 
-El registro y el descubrimiento tendrán nuevos requisitos de invitación y contactos. La solicitud y las decisiones pendientes se conservan en [cambio inesperado.md](../cambio%20inesperado.md). Esta solicitud sustituye la visibilidad general para cualquier usuario autenticado como objetivo futuro. La implementación queda pendiente de planificación.
+El registro está abierto a cualquier persona sin código de invitación. Los contactos y el descubrimiento se describen en §3.2 y §3.3. Las invitaciones para agregar contactos son independientes del registro.
 
 ## 1. Visión
 
@@ -19,7 +19,7 @@ La interfaz deberá adaptarse a las convenciones y dimensiones de cada plataform
 
 Entregar una versión funcional en la que dos usuarios puedan:
 
-1. Crear una cuenta mediante una invitación válida.
+1. Crear una cuenta sin código de invitación.
 2. Iniciar y cerrar sesión.
 3. Consultar y editar su perfil básico dentro de los permisos definidos.
 4. Buscar usuarios y consultar perfiles públicos.
@@ -33,24 +33,18 @@ Entregar una versión funcional en la que dos usuarios puedan:
 ## 3. Alcance funcional obligatorio
 
 ### 3.1 Autenticación y cuentas
-- Registro únicamente mediante invitación validada por el servidor.
+- Registro de cualquier persona con correo, contraseña y confirmación de contraseña.
+- Entrada automática a la plataforma tras completar el registro.
 - Inicio y cierre de sesión.
 - Persistencia segura de sesión.
 - Recuperación y tratamiento de sesiones expiradas.
 - Perfil básico.
 - No exponer correo ni credenciales en consultas de perfiles públicos.
 
-### 3.2 Invitaciones
-- Código aleatorio de nueve dígitos.
-- Vigencia de 24 horas desde su creación.
-- Un solo uso.
-- Validación exclusivamente en servidor.
-- Almacenamiento del hash del código, no del código en texto claro.
-- Consumo atómico para impedir reutilización concurrente.
-- Posibilidad de revocación y registro de expiración/consumo.
-- Protección contra intentos automatizados y enumeración.
-
-La generación y consumo de invitaciones deben usar una fuente criptográficamente segura y lógica de servidor. No se permitirá que el cliente marque una invitación como utilizada ni que decida su validez.
+### 3.2 Contactos
+- Agregar contactos es independiente de crear una cuenta.
+- Consultar los contactos propios y los amigos en común.
+- El flujo para aceptar invitaciones de contacto queda pendiente de definir.
 
 ### 3.3 Usuarios y descubrimiento
 Cada usuario tendrá:
@@ -170,8 +164,7 @@ Las versiones concretas deberán fijarse en el repositorio y mantenerse compatib
 ## 8. Criterios de aceptación del MVP
 
 El MVP se considera aceptable cuando:
-- Un usuario sin invitación válida no puede registrarse.
-- Una invitación expirada o consumida no puede reutilizarse.
+- Una persona nueva puede registrarse sin invitación y entrar automáticamente.
 - Dos usuarios pueden autenticarse y encontrarse.
 - Pueden abrir una conversación individual sin duplicados.
 - Pueden intercambiar mensajes en tiempo real.

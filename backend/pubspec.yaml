@@ -1,0 +1,8 @@
+name: seraph_messaging_domain
+description: Lógica de historial y contactos de Seraph Conn3ct.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.14.3
+dev_dependencies:
+  test: ^1.34.0
