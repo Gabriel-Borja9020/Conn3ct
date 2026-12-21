@@ -41,10 +41,12 @@ La comprobación de salud inicial verificó la comunicación básica con el serv
 
 ## Pendientes y limitaciones
 
+- Por decisión del propietario, se pospone la conexión del formulario de registro e inicio de sesión. Se conserva la conexión básica y la lectura de conversaciones de PocketBase.
+
 - La bienvenida permite abrir la vista previa del registro, el chat de muestra y la lectura de conversaciones de PocketBase. La creación de cuentas, los contactos y el envío de mensajes siguen pendientes.
 - La compilación Windows en modo debug fue verificada. Android sigue pendiente de verificación nativa.
 - La documentación menciona un backend previo cuya implementación no está presente en esta raíz.
-- El paquete `backend/` no inicia un servidor. La integración de datos de las pantallas y la paginación en la base de datos siguen pendientes.
+- El paquete `backend/` no inicia un servidor. La lectura paginada de conversaciones y mensajes ya está disponible en Flutter.
 - No están implementados el registro, las sesiones, los permisos, las rutas del servidor ni la sincronización. No se considera un backend listo para producción.
 
 ## Decisiones técnicas
@@ -58,6 +60,6 @@ La comprobación de salud inicial verificó la comunicación básica con el serv
 
 ## Próximos pasos
 
-1. Integrar el módulo con la implementación del servidor y las consultas paginadas cuando esté disponible.
-2. Completar las funciones del servidor pendientes según la decisión de registro abierto.
+1. Priorizar las mejoras de interfaz y la lógica de mensajería que puedan desarrollarse independientemente.
+2. Retomar la conexión del formulario de cuentas cuando el propietario lo decida.
 3. Verificar la integración con PocketBase y las pruebas de aceptación antes de cerrar la etapa. No crear etiqueta de etapa mientras siga incompleta.
