@@ -18,6 +18,10 @@ Se añadió una vista previa del formulario de registro con tema claro, botones 
 
 Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la lista y el chat al ancho disponible y permite escribir mensajes temporales en memoria. Los datos se pierden al reiniciar la aplicación y no se envían a PocketBase.
 
+Se añadió el SDK PocketBase 0.26.0, un proveedor Riverpod y una URL base configurable mediante `POCKETBASE_URL`. La consulta de salud con el SDK desde `tool/check_pocketbase.dart` respondió correctamente en `http://127.0.0.1:8090`.
+
+`flutter analyze` y las 6 pruebas de Flutter pasaron. El cliente está preparado para repositorios futuros y aún no se utiliza en las pantallas.
+
 `flutter analyze` pasó sin incidencias y `flutter test` aprobó 5 pruebas. También se completó `flutter build windows --debug` y se generó `build/windows/x64/runner/Debug/seraph_conn3ct.exe`.
 
 `dart format`, `flutter analyze` y `flutter test` finalizaron correctamente. Las 3 pruebas de interfaz pasaron, incluida la del aviso al pulsar **Crear cuenta**.
@@ -32,7 +36,7 @@ Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la
 - La bienvenida permite abrir la vista previa del registro. La creación de cuentas, los contactos y la mensajería siguen pendientes de integración.
 - La compilación Windows en modo debug fue verificada. Android sigue pendiente de verificación nativa.
 - La documentación menciona un backend previo cuya implementación no está presente en esta raíz.
-- El nuevo paquete no inicia un servidor ni se conecta a PocketBase. La integración y la paginación en la base de datos siguen pendientes.
+- El paquete `backend/` no inicia un servidor. La integración de datos de las pantallas y la paginación en la base de datos siguen pendientes.
 - No están implementados el registro, las sesiones, los permisos, las rutas del servidor ni la sincronización. No se considera un backend listo para producción.
 
 ## Decisiones técnicas

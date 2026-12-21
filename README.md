@@ -13,3 +13,9 @@ Con Flutter instalado, ejecuta `flutter pub get` y después `flutter run -d wind
 Para comprobar el código, ejecuta `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` y `flutter test`.
 
 Consulta [PROGRESS.md](PROGRESS.md) para continuar el desarrollo.
+
+## PocketBase local
+
+El cliente Flutter usa `http://127.0.0.1:8090` por defecto. Para indicar otra dirección al ejecutar Windows, usa `flutter run -d windows --dart-define=POCKETBASE_URL=http://127.0.0.1:8090`.
+
+Para comprobar la respuesta del servidor desde el SDK, ejecuta `dart --packages=.dart_tool/package_config.json tool/check_pocketbase.dart` después de `flutter pub get`. La aplicación todavía muestra datos de ejemplo en el chat.
