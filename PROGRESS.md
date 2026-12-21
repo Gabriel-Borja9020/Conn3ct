@@ -18,6 +18,10 @@ Se añadió una vista previa del formulario de registro con tema claro, botones 
 
 Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la lista y el chat al ancho disponible y permite escribir mensajes temporales en memoria. Los datos se pierden al reiniciar la aplicación y no se envían a PocketBase.
 
+El chat de muestra ahora permite buscar por nombre, conservar borradores al cambiar de conversación, escribir varias líneas e insertar emojis. Los borradores se conservan mientras la pantalla está abierta.
+
+`flutter analyze` pasó sin incidencias y las 10 pruebas de Flutter pasaron. Se recompilaron correctamente Windows Debug y Release con estas mejoras.
+
 Se añadió el SDK PocketBase 0.26.0, un proveedor Riverpod y una URL base configurable mediante `POCKETBASE_URL`. La consulta de salud con el SDK desde `tool/check_pocketbase.dart` respondió correctamente en `http://127.0.0.1:8090`.
 
 Se integró **Abrir conversaciones** con la lectura paginada de `conversations` y `messages` mediante el SDK. La pantalla permite actualizar y reintentar cargas. La consulta local de conversaciones respondió con cero registros visibles. Las pruebas de interfaz usan un repositorio simulado.
