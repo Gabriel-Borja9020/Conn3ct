@@ -20,7 +20,13 @@ Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la
 
 Se añadió el SDK PocketBase 0.26.0, un proveedor Riverpod y una URL base configurable mediante `POCKETBASE_URL`. La consulta de salud con el SDK desde `tool/check_pocketbase.dart` respondió correctamente en `http://127.0.0.1:8090`.
 
-`flutter analyze` y las 6 pruebas de Flutter pasaron. El cliente está preparado para repositorios futuros y aún no se utiliza en las pantallas.
+Se integró **Abrir conversaciones** con la lectura paginada de `conversations` y `messages` mediante el SDK. La pantalla permite actualizar y reintentar cargas. La consulta local de conversaciones respondió con cero registros visibles. Las pruebas de interfaz usan un repositorio simulado.
+
+El JSON disponible no declara fecha de creación para `messages`. Por eso la vista ordena por ID y lo indica en pantalla. El envío, las actualizaciones en tiempo real y el historial cronológico siguen pendientes.
+
+`flutter analyze` pasó sin incidencias y las 9 pruebas de Flutter pasaron.
+
+La comprobación de salud inicial verificó la comunicación básica con el servidor.
 
 `flutter analyze` pasó sin incidencias y `flutter test` aprobó 5 pruebas. También se completó `flutter build windows --debug` y se generó `build/windows/x64/runner/Debug/seraph_conn3ct.exe`.
 
@@ -33,7 +39,7 @@ Se añadió el SDK PocketBase 0.26.0, un proveedor Riverpod y una URL base confi
 
 ## Pendientes y limitaciones
 
-- La bienvenida permite abrir la vista previa del registro. La creación de cuentas, los contactos y la mensajería siguen pendientes de integración.
+- La bienvenida permite abrir la vista previa del registro, el chat de muestra y la lectura de conversaciones de PocketBase. La creación de cuentas, los contactos y el envío de mensajes siguen pendientes.
 - La compilación Windows en modo debug fue verificada. Android sigue pendiente de verificación nativa.
 - La documentación menciona un backend previo cuya implementación no está presente en esta raíz.
 - El paquete `backend/` no inicia un servidor. La integración de datos de las pantallas y la paginación en la base de datos siguen pendientes.

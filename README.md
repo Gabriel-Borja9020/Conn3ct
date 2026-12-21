@@ -18,4 +18,6 @@ Consulta [PROGRESS.md](PROGRESS.md) para continuar el desarrollo.
 
 El cliente Flutter usa `http://127.0.0.1:8090` por defecto. Para indicar otra dirección al ejecutar Windows, usa `flutter run -d windows --dart-define=POCKETBASE_URL=http://127.0.0.1:8090`.
 
-Para comprobar la respuesta del servidor desde el SDK, ejecuta `dart --packages=.dart_tool/package_config.json tool/check_pocketbase.dart` después de `flutter pub get`. La aplicación todavía muestra datos de ejemplo en el chat.
+Para comprobar la respuesta del servidor desde el SDK, ejecuta `dart --packages=.dart_tool/package_config.json tool/check_pocketbase.dart` después de `flutter pub get`.
+
+**Abrir conversaciones** consulta las colecciones de PocketBase y permite cargar páginas adicionales. **Explorar chat de muestra** sigue usando datos temporales. La vista conectada es de lectura y ordena los mensajes por ID hasta disponer de una fecha de creación en el esquema.

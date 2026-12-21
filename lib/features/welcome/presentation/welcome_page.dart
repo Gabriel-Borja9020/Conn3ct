@@ -41,6 +41,11 @@ class WelcomePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
+                    onPressed: () => context.go('/conversaciones'),
+                    child: const Text('Abrir conversaciones'),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
                     onPressed: () => context.go('/chat-demo'),
                     child: const Text('Explorar chat de muestra'),
                   ),
