@@ -53,6 +53,15 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# flutter_secure_storage_windows uses ATL's CA2W/CW2A string conversions.
+# When the Visual Studio C++ ATL component is not installed, use the small
+# compatible fallback header from windows/compat instead.
+include(CheckIncludeFileCXX)
+check_include_file_cxx(atlstr.h SERAPH_HAS_ATLSTR)
+if(NOT SERAPH_HAS_ATLSTR)
+  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/compat")
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
