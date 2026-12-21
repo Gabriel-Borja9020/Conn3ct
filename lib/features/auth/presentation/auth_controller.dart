@@ -81,6 +81,7 @@ class AuthController extends Notifier<AuthSessionState> {
     required String password,
     required String displayName,
     required String publicId,
+    String? invitationCode,
   }) async {
     final user = await ref
         .read(authRepositoryProvider)
@@ -89,6 +90,7 @@ class AuthController extends Notifier<AuthSessionState> {
           password: password,
           displayName: displayName,
           publicId: publicId,
+          invitationCode: invitationCode,
         );
     if (!ref.mounted) {
       return;

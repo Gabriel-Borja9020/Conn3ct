@@ -1,5 +1,11 @@
 # Progreso de Seraph Conn3ct
 
+## Versión 2.0.0
+
+- Versión de la aplicación actualizada a `2.0.0+3` en `pubspec.yaml`.
+- Incluye registro abierto, registro con **Tengo un código**, consumo atómico de invitaciones, vinculación automática con quien invitó, búsqueda de usuarios, configuración de invitaciones y chat directo con envío de mensajes.
+- Distribución Windows Release en `build/distribution/SeraphConn3ct-v2/`, que reemplaza a `SeraphConn3ct-estable1`. La carpeta `build/` está ignorada por git, por lo que el ejecutable se conserva localmente y el código fuente se guarda en el repositorio con la etiqueta `v2.0.0`.
+
 ## Versión visual 0.2.0
 
 - El logo PNG del propietario aparece en grande en la bienvenida y sustituye el icono y título anteriores. Se conservan el original y una copia recortada en `assets/branding/`.
@@ -17,6 +23,29 @@
 - `dart format --output=none --set-exit-if-changed lib test tool` y `flutter analyze` pasaron sin incidencias. `flutter test` aprobó 28 pruebas, incluidas las de interfaz de registro, inicio y cierre de sesión, las del repositorio con HTTP simulado y las existentes. Las 4 pruebas del paquete `backend/` también pasaron.
 - `flutter build windows --debug` terminó correctamente y generó `build/windows/x64/runner/Debug/seraph_conn3ct.exe`, ya con el plugin de almacenamiento seguro y la cabecera de compatibilidad de ATL.
 - `tool/check_auth.dart` se ejecutó contra el PocketBase local real: registro abierto, cierre de sesión, inicio de sesión, restauración y cierre de sesión. Una segunda pasada confirmó que el correo duplicado se traduce a un mensaje comprensible y que el inicio de sesión sigue funcionando. Se creó la cuenta local de verificación `verif_111450` (`verif.111450@example.com`), que puede eliminarse desde el panel de administración.
+- Se eliminó el botón **Explorar chat de muestra** de la bienvenida. Al completar el inicio de sesión o el registro, la aplicación abre automáticamente la pantalla **Conversaciones**. La vista de chat de muestra se conserva únicamente como ruta interna para sus pruebas.
+
+## Registro con código de invitación y chat directo (21/12/2026)
+
+- El formulario **Crear cuenta** añade un tercer botón, **Tengo un código**, debajo de **Crear cuenta** y **Ya tengo una cuenta**. Al pulsarlo aparece el campo **Código de invitación** (9 dígitos) y el botón cambia a **Quitar código**. Sin código, el registro sigue siendo abierto.
+- `POST /api/seraph/register` acepta ahora `invitation_code` opcional. Cuando se envía, valida formato, HMAC, revocación, consumo previo y caducidad; consume la invitación en la misma transacción que crea la cuenta, comprueba duplicados y, si la invitación pertenece a un usuario, crea el contacto y la conversación directa con quien invitó. Un código inválido, expirado o ya usado devuelve el mensaje genérico de invitación no disponible sin crear la cuenta.
+- Se añadieron las rutas autenticadas `GET /api/seraph/conversations` (con el perfil público de la otra persona) y `POST /api/seraph/messages/send` (comprueba pertenencia, deriva el remitente de la sesión y actualiza la actividad de la conversación). La pantalla **Conversaciones** muestra el nombre de la otra persona y añade un campo de mensaje con **Enviar**.
+- Se añadieron las migraciones `1797874000_contacts_unique_pair_index.js` (índice único del par de usuarios en `contacts`) y `1797874100_add_messages_created_field.js` (`created` en `messages` para ordenar el historial). Deben copiarse a `pb_migrations/` del PocketBase local antes de iniciar el servidor.
+- Se añadieron pruebas de interfaz y de repositorio para el botón **Tengo un código**, el envío del código normalizado, la validación del campo y el envío de mensajes. `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze` y `flutter test` pasaron sin incidencias con 55 pruebas aprobadas; el paquete `backend/` mantuvo sus 4 pruebas aprobadas.
+- Se verificó el flujo completo contra un PocketBase 0.43.3 temporal en el puerto 8099: registro abierto, emisión de invitación, registro con código, conversación directa con el perfil público del invitador, envío y respuesta de mensajes, rechazo de reutilización del código (`400`), rechazo de código inválido (`400`) y rechazo de envío por un usuario ajeno a la conversación (`403`).
+- Los hooks y las dos migraciones nuevas se copiaron al PocketBase local de `~\OneDrive\Desktop\PocketBase` tras respaldar `pb_hooks`, `pb_migrations` y `pb_data` en `seraph_backup_20261221_134642`. El servidor local seguía en ejecución con los hooks anteriores: hay que reiniciarlo para que cargue los cambios y aplique las migraciones.
+
+## Búsqueda de usuarios e invitaciones personales (21/12/2026)
+
+- La pantalla **Conversaciones** incorporó en su cabecera una barra **Buscar usuarios** y, en la misma fila, un botón **Configuración**.
+- La búsqueda consulta `GET /api/seraph/users/search` con sesión de usuario. Normaliza `@`, mayúsculas y espacios, espera 350 ms (debounce), valida el identificador público, pagina de 5 en 5, permite cargar más resultados, reintentar y abrir el perfil público sin correo ni datos privados. Al limpiar la búsqueda vuelve la lista de conversaciones.
+- Se añadió la ruta autenticada `POST /api/seraph/invitations/create` en `backend/pb_hooks/`. Cualquier usuario con sesión puede emitir una invitación: el servidor genera un código aleatorio de 9 dígitos, guarda solo su HMAC con `SERAPH_INVITATION_PEPPER`, fija `expires_at` a 24 horas, deriva `created_by` de la sesión y limita la emisión a 10 invitaciones por hora y usuario en `seraph_rate_limits`. El código en claro se devuelve una sola vez y no se registra en logs. Las rutas administrativas de invitaciones siguen siendo exclusivas de superusuario.
+- El botón **Configuración** abre un diálogo para **Generar invitación**. Muestra el código de 9 dígitos y su caducidad local, permite **Copiar invitación** al portapapeles con un mensaje listo para compartir y **Generar otra invitación**. Informa errores de red, sesión expirada y límite de intentos. La aplicación no almacena ni registra el código. No se integra envío de correo: la entrega es manual mediante el portapapeles.
+- Se conserva el registro abierto sin código de invitación. El consumo y la aceptación de invitaciones para agregar contactos siguen pendientes de diseño.
+- Se añadieron 20 pruebas nuevas (repositorios con HTTP simulado e interfaz de búsqueda, perfil, paginación, errores y diálogo de invitaciones). `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze` y `flutter test` pasaron sin incidencias con 48 pruebas aprobadas. `tool/check_user_features.dart` verificó contra el PocketBase local real la búsqueda autenticada, la emisión de una invitación válida 24 horas y el rechazo `401` de ambas rutas sin sesión.
+- Una verificación adicional contra el servidor real confirmó que un usuario autenticado recibe `403` en la ruta administrativa `POST /api/seraph/invitations`, que 10 emisiones seguidas producen códigos distintos de 9 dígitos con caducidad de 24 horas y que la emisión número 11 responde con límite de intentos (`429`, traducido a `RateLimitedError`).
+- `flutter build windows --release` terminó correctamente y la distribución se actualizó en `build/distribution/SeraphConn3ct-estable1/`.
+- PocketBase local se actualizó con los hooks nuevos tras respaldar `pb_hooks`, `pb_migrations` y `pb_data` en `~\OneDrive\Desktop\PocketBase\seraph_backup_20261221_123352`. No se modificó el esquema.
 
 ## Etapas completadas
 
@@ -67,15 +96,16 @@ La comprobación de salud inicial verificó la comunicación básica con el serv
 
 ## Pendientes y limitaciones
 
-- La creación de cuentas, el inicio y cierre de sesión y la restauración de sesión ya están conectados a PocketBase. El envío de mensajes, los contactos, las invitaciones para agregar contactos, la sincronización en tiempo real y el despliegue productivo siguen pendientes.
-- La bienvenida permite iniciar sesión, crear una cuenta, abrir el chat de muestra y leer conversaciones de PocketBase. El envío de mensajes y la gestión de contactos siguen pendientes.
+- La creación de cuentas, el inicio y cierre de sesión, la restauración de sesión, la búsqueda de perfiles públicos, la emisión y el canje de invitaciones personales, el envío de mensajes y la vinculación de contactos al registrarse con código ya están conectados a PocketBase. La entrega automática de invitaciones, la gestión visual de contactos, la sincronización en tiempo real y el despliegue productivo siguen pendientes.
+- La cabecera de conversaciones permite buscar usuarios por identificador público y abrir **Configuración** para generar y copiar una invitación de 9 dígitos válida 24 horas. La invitación no se envía por correo desde la aplicación. El registro con código vincula automáticamente al invitador mediante un contacto y una conversación directa; la gestión visual de contactos sigue pendiente.
 - La compilación Windows está verificada. Android sigue pendiente de verificación nativa.
 - El paquete `backend/` no inicia un servidor por sí solo; los hooks y la migración deben copiarse a PocketBase. La lectura paginada de conversaciones y mensajes ya está disponible en Flutter.
-- No están implementados el envío de mensajes, los contactos, las invitaciones para agregar contactos, la sincronización en tiempo real ni el despliegue productivo. Queda una cuenta local de verificación (`verif_111450`) en el PocketBase local.
+- No están implementados la entrega automática de invitaciones, la gestión visual de contactos, la sincronización en tiempo real ni el despliegue productivo. Queda una cuenta local de verificación (`verif_111450`) en el PocketBase local.
 
 ## Decisiones técnicas
 
-- El registro es abierto a cualquier persona sin invitación. Se implementó en el hook `POST /api/seraph/register` y en el formulario Flutter; las invitaciones para agregar contactos quedan como función independiente.
+- El registro es abierto a cualquier persona sin invitación. Además, en **Crear cuenta** se puede pulsar **Tengo un código** para introducir una invitación personal: el servidor la consume de forma atómica, crea la cuenta y la vincula con quien invitó mediante un contacto y una conversación directa.
+- Las invitaciones personales se emiten en el servidor y se comparten manualmente mediante el portapapeles. El cliente nunca lee ni escribe la colección `invitations`; solo usa `POST /api/seraph/invitations/create` con su sesión y envía el código en `POST /api/seraph/register`. El código de 9 dígitos es de un solo uso y válido 24 horas.
 
 - Se utiliza `material_ui` conforme a la indicación del analizador de la versión instalada de Flutter.
 - Se conserva `pb_schema.json` sin modificaciones.

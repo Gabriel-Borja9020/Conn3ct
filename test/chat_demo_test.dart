@@ -3,16 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seraph_conn3ct/app/app.dart';
 
+Future<void> _openDemoChat(WidgetTester tester) async {
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const SeraphApp()),
+  );
+  await tester.pumpAndSettle();
+  container.read(routerProvider).go('/chat-demo');
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Chat estrecho permite abrir, escribir y volver', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: SeraphApp()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Explorar chat de muestra'));
-    await tester.pumpAndSettle();
+    await _openDemoChat(tester);
     await tester.tap(find.text('Ana'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Mensaje de prueba');
@@ -29,10 +37,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: SeraphApp()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Explorar chat de muestra'));
-    await tester.pumpAndSettle();
+    await _openDemoChat(tester);
     expect(find.text('Conversaciones'), findsOneWidget);
     expect(find.text('Luis'), findsOneWidget);
     await tester.tap(find.text('Luis'));
@@ -47,10 +52,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const ProviderScope(child: SeraphApp()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Explorar chat de muestra'));
-    await tester.pumpAndSettle();
+    await _openDemoChat(tester);
     await tester.enterText(find.byType(TextFormField), 'Luis');
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsNothing);

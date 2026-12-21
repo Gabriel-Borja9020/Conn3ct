@@ -5,8 +5,10 @@ import 'package:seraph_conn3ct/app/app.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
 import 'package:seraph_conn3ct/features/auth/data/auth_repository_provider.dart';
 import 'package:seraph_conn3ct/features/auth/domain/auth_user.dart';
+import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
 
 import 'helpers/auth_fakes.dart';
+import 'helpers/conversation_fakes.dart';
 
 void main() {
   testWidgets('Iniciar sesión entra a la plataforma con credenciales válidas', (
@@ -15,7 +17,12 @@ void main() {
     final repository = FakeAuthRepository();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repository),
+          conversationRepositoryProvider.overrideWithValue(
+            const EmptyConversationRepository(),
+          ),
+        ],
         child: const SeraphApp(),
       ),
     );
@@ -32,7 +39,9 @@ void main() {
 
     expect(repository.loginEmail, 'ana@example.com');
     expect(repository.loginPassword, 'Password123');
-    expect(find.text('Sesión iniciada como Usuario A'), findsOneWidget);
+    expect(find.text('Conversaciones'), findsOneWidget);
+    expect(find.text('No hay conversaciones disponibles.'), findsOneWidget);
+    expect(find.text('Sesión iniciada como Usuario A'), findsNothing);
   });
 
   testWidgets('Iniciar sesión muestra credenciales incorrectas sin detalles', (
@@ -60,6 +69,7 @@ void main() {
       find.text('Correo electrónico o contraseña incorrectos.'),
       findsOneWidget,
     );
+    expect(find.text('Accede a tu cuenta'), findsOneWidget);
     expect(find.text('Sesión iniciada como Usuario A'), findsNothing);
   });
 
@@ -83,6 +93,7 @@ void main() {
 
     expect(find.text('Sesión iniciada como Usuario A'), findsOneWidget);
     expect(find.text('Iniciar sesión'), findsNothing);
+    expect(find.text('Explorar chat de muestra'), findsNothing);
 
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();

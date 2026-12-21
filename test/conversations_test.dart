@@ -8,6 +8,7 @@ import 'package:seraph_conn3ct/features/conversations/data/conversation_reposito
 class FakeConversations implements ConversationRepository {
   bool fail = false;
   final requestedMessages = <String>[];
+  final sent = <(String, String)>[];
 
   @override
   Future<RecordsPage<ConversationRecord>> conversations(int page) async {
@@ -26,6 +27,52 @@ class FakeConversations implements ConversationRepository {
     return RecordsPage([
       MessageRecord('m$page', 'u1', 'Texto $page'),
     ], hasMore: false);
+  }
+
+  @override
+  Future<MessageRecord> sendMessage(
+    String conversationId,
+    String content,
+  ) async {
+    sent.add((conversationId, content));
+    return MessageRecord('m_sent', 'u1', content);
+  }
+}
+
+class _NamedConversationRepository implements ConversationRepository {
+  final sent = <(String, String)>[];
+  final _messages = <MessageRecord>[];
+
+  @override
+  Future<RecordsPage<ConversationRecord>> conversations(int page) async {
+    return const RecordsPage([
+      ConversationRecord(
+        'c1',
+        null,
+        peerId: 'u1',
+        peerPublicId: 'ana',
+        peerName: 'Ana Invitadora',
+      ),
+    ], hasMore: false);
+  }
+
+  @override
+  Future<RecordsPage<MessageRecord>> messages(
+    String conversationId,
+    int page,
+  ) async {
+    return RecordsPage(List.of(_messages), hasMore: false);
+  }
+
+  @override
+  Future<MessageRecord> sendMessage(
+    String conversationId,
+    String content,
+  ) async {
+    sent.add((conversationId, content));
+    final message = MessageRecord('m${_messages.length + 1}', 'u1', content);
+    _messages.add(message);
+    return message;
   }
 }
 
@@ -69,6 +116,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Texto 1'), findsOneWidget);
     expect(repository.requestedMessages, ['c2']);
+  });
+
+  testWidgets('Muestra el nombre del contacto y permite enviar un mensaje', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _NamedConversationRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const SeraphApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir conversaciones'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ana Invitadora'), findsOneWidget);
+    await tester.tap(find.text('Ana Invitadora'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('message-composer')),
+      'Hola, gracias por invitarme',
+    );
+    await tester.tap(find.byKey(const ValueKey('send-message-button')));
+    await tester.pumpAndSettle();
+
+    expect(repository.sent, [('c1', 'Hola, gracias por invitarme')]);
+    expect(find.text('Hola, gracias por invitarme'), findsOneWidget);
   });
 
   testWidgets('Permite reintentar cuando falla la carga', (tester) async {

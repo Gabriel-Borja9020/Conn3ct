@@ -2,6 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/errors/app_error.dart';
+import '../../../design/seraph_design.dart';
+import '../../invitations/presentation/settings_dialog.dart';
+import '../../users/presentation/user_search_controller.dart';
+import '../../users/presentation/user_search_panel.dart';
 import '../data/conversation_repository.dart';
 
 class ConversationsPage extends ConsumerStatefulWidget {
@@ -12,12 +17,82 @@ class ConversationsPage extends ConsumerStatefulWidget {
 }
 
 class _ConversationsPageState extends ConsumerState<ConversationsPage> {
+  final _searchController = TextEditingController();
+  final _messageController = TextEditingController();
   String? _selected;
+  String? _selectedTitle;
   int _refresh = 0;
+  bool _sendingMessage = false;
+  String? _sendError;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(userSearchControllerProvider.notifier).clear();
+  }
+
+  void _selectConversation(ConversationRecord conversation) {
+    setState(() {
+      _selected = conversation.id;
+      _selectedTitle = conversation.title;
+      _sendError = null;
+    });
+  }
+
+  Future<void> _sendMessage(String conversationId) async {
+    if (_sendingMessage) {
+      return;
+    }
+    final content = _messageController.text.trim();
+    if (content.isEmpty) {
+      return;
+    }
+    setState(() {
+      _sendingMessage = true;
+      _sendError = null;
+    });
+    try {
+      await ref
+          .read(conversationRepositoryProvider)
+          .sendMessage(conversationId, content);
+      if (!mounted) {
+        return;
+      }
+      _messageController.clear();
+      setState(() {
+        _sendingMessage = false;
+        _refresh++;
+      });
+    } on AppError catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sendingMessage = false;
+        _sendError = error.userMessage;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sendingMessage = false;
+        _sendError = const UnexpectedError().userMessage;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final repository = ref.watch(conversationRepositoryProvider);
+    final searchState = ref.watch(userSearchControllerProvider);
+    final searching = searchState.phase != UserSearchPhase.idle;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -35,69 +110,278 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 760;
-            final selected = _selected;
-            final list = _PagedRecords<ConversationRecord>(
-              key: ValueKey('conversations-$_refresh'),
-              fetch: repository.conversations,
-              emptyText: 'No hay conversaciones disponibles.',
-              itemBuilder: (context, item) => ListTile(
-                selected: item.id == _selected,
-                leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
-                title: Text('Conversación ${item.id}'),
-                subtitle: item.lastActivity == null
-                    ? null
-                    : Text(
-                        'Actividad ${item.lastActivity!.toString().split('.').first}',
-                      ),
-                onTap: () => setState(() => _selected = item.id),
-              ),
-            );
-            final history = selected == null
-                ? const Center(child: Text('Selecciona una conversación.'))
-                : Column(
-                    children: [
-                      ListTile(
-                        leading: wide
-                            ? null
-                            : IconButton(
-                                tooltip: 'Conversaciones',
-                                onPressed: () =>
-                                    setState(() => _selected = null),
-                                icon: const Icon(Icons.arrow_back),
-                              ),
-                        title: Text('Conversación $selected'),
-                        subtitle: const Text(
-                          'Mensajes en orden de identificador',
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      Expanded(
-                        child: _PagedRecords<MessageRecord>(
-                          key: ValueKey('messages-$selected-$_refresh'),
-                          fetch: (page) => repository.messages(selected, page),
-                          emptyText: 'No hay mensajes disponibles.',
-                          itemBuilder: (context, item) => ListTile(
-                            title: Text(item.content),
-                            subtitle: Text('Remitente ${item.senderId}'),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-            if (wide) {
-              return Row(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(
                 children: [
-                  SizedBox(width: 320, child: list),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: history),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('user-search-field'),
+                      controller: _searchController,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (value) => ref
+                          .read(userSearchControllerProvider.notifier)
+                          .onQueryChanged(value),
+                      decoration: InputDecoration(
+                        labelText: 'Buscar usuarios',
+                        hintText: 'Identificador público',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _searchController,
+                          builder: (context, value, _) {
+                            if (value.text.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return IconButton(
+                              tooltip: 'Limpiar búsqueda',
+                              onPressed: _clearSearch,
+                              icon: const Icon(Icons.clear),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    key: const ValueKey('settings-button'),
+                    tooltip: 'Configuración',
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const SettingsDialog(),
+                    ),
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
                 ],
-              );
-            }
-            return _selected == null ? list : history;
-          },
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: searching
+                  ? const UserSearchPanel()
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 760;
+                        final selected = _selected;
+                        final list = _PagedRecords<ConversationRecord>(
+                          key: ValueKey('conversations-$_refresh'),
+                          fetch: repository.conversations,
+                          emptyText: 'No hay conversaciones disponibles.',
+                          itemBuilder: (context, item) => Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              tileColor: Colors.white,
+                              selectedTileColor: const Color(0xffc2ebe4),
+                              selected: item.id == _selected,
+                              leading: const CircleAvatar(
+                                backgroundColor: SeraphDesign.paper,
+                                foregroundColor: SeraphDesign.ocean,
+                                child: Icon(Icons.forum_outlined),
+                              ),
+                              title: Text(item.title),
+                              subtitle: item.lastMessage.isNotEmpty
+                                  ? Text(
+                                      item.lastMessage,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    )
+                                  : item.lastActivity == null
+                                  ? null
+                                  : Text(
+                                      'Actividad ${item.lastActivity!.toString().split('.').first}',
+                                    ),
+                              onTap: () => _selectConversation(item),
+                            ),
+                          ),
+                        );
+                        final history = selected == null
+                            ? const _ConversationPlaceholder()
+                            : Column(
+                                children: [
+                                  ListTile(
+                                    leading: wide
+                                        ? null
+                                        : IconButton(
+                                            tooltip: 'Conversaciones',
+                                            onPressed: () => setState(
+                                              () => _selected = null,
+                                            ),
+                                            icon: const Icon(Icons.arrow_back),
+                                          ),
+                                    title: Text(
+                                      _selectedTitle ??
+                                          'Conversación $selected',
+                                    ),
+                                    subtitle: const Text(
+                                      'Mensajes en orden cronológico',
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  Expanded(
+                                    child: _PagedRecords<MessageRecord>(
+                                      key: ValueKey(
+                                        'messages-$selected-$_refresh',
+                                      ),
+                                      fetch: (page) =>
+                                          repository.messages(selected, page),
+                                      emptyText: 'No hay mensajes disponibles.',
+                                      itemBuilder: (context, item) => Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 6,
+                                        ),
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          border: Border.all(
+                                            color: SeraphDesign.line,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(item.content),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              'Remitente ${item.senderId}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (_sendError != null)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        4,
+                                        16,
+                                        0,
+                                      ),
+                                      child: Text(
+                                        _sendError!,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                            ),
+                                      ),
+                                    ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      8,
+                                      12,
+                                      12,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: TextField(
+                                            key: const ValueKey(
+                                              'message-composer',
+                                            ),
+                                            controller: _messageController,
+                                            enabled: !_sendingMessage,
+                                            minLines: 1,
+                                            maxLines: 4,
+                                            textInputAction:
+                                                TextInputAction.send,
+                                            onSubmitted: (_) =>
+                                                _sendMessage(selected),
+                                            decoration: const InputDecoration(
+                                              hintText: 'Escribe un mensaje',
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        FilledButton(
+                                          key: const ValueKey(
+                                            'send-message-button',
+                                          ),
+                                          onPressed: _sendingMessage
+                                              ? null
+                                              : () => _sendMessage(selected),
+                                          child: _sendingMessage
+                                              ? const SizedBox.square(
+                                                  dimension: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                              : const Text('Enviar'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              );
+                        if (wide) {
+                          return Row(
+                            children: [
+                              SizedBox(width: 320, child: list),
+                              const VerticalDivider(width: 1),
+                              Expanded(child: history),
+                            ],
+                          );
+                        }
+                        return _selected == null ? list : history;
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationPlaceholder extends StatelessWidget {
+  const _ConversationPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.forum_outlined,
+              size: 44,
+              color: SeraphDesign.ocean,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Selecciona una conversación.',
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Aquí verás su historial de mensajes.',
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ),
     );

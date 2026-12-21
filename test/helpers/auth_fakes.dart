@@ -20,6 +20,7 @@ class FakeAuthRepository implements AuthRepository {
   String? registerPassword;
   String? registerDisplayName;
   String? registerPublicId;
+  String? registerInvitationCode;
   bool logoutCalled = false;
 
   Object? loginError;
@@ -55,11 +56,13 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
     required String displayName,
     required String publicId,
+    String? invitationCode,
   }) async {
     registerEmail = email;
     registerPassword = password;
     registerDisplayName = displayName;
     registerPublicId = publicId;
+    registerInvitationCode = invitationCode;
     final error = registerError;
     if (error != null) {
       throw error;

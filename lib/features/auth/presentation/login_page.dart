@@ -51,7 +51,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           );
       TextInput.finishAutofillContext();
       if (mounted) {
-        context.go('/');
+        context.go('/conversaciones');
       }
     } on AppError catch (error) {
       if (!mounted) {
@@ -103,22 +103,26 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.login,
-                            size: 40,
-                            color: theme.colorScheme.primary,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Image.asset(
+                              'assets/branding/seraph_conn3ct.png',
+                              width: 154,
+                              fit: BoxFit.contain,
+                              semanticLabel: 'Seraph Conn3ct',
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'Accede a tu cuenta',
                             style: theme.textTheme.headlineSmall,
-                            textAlign: TextAlign.center,
+                            textAlign: TextAlign.start,
                           ),
                           const SizedBox(height: 8),
                           Text(
                             'Introduce tu correo y contraseña.',
                             style: theme.textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
+                            textAlign: TextAlign.start,
                           ),
                           if (message != null) ...[
                             const SizedBox(height: 20),
@@ -135,7 +139,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             decoration: const InputDecoration(
                               labelText: 'Correo electrónico',
                               prefixIcon: Icon(Icons.mail_outline),
-                              border: OutlineInputBorder(),
                             ),
                             validator: (value) {
                               final email = value?.trim() ?? '';
@@ -160,7 +163,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             decoration: InputDecoration(
                               labelText: 'Contraseña',
                               prefixIcon: const Icon(Icons.lock_outline),
-                              border: const OutlineInputBorder(),
                               suffixIcon: IconButton(
                                 tooltip: _obscurePassword
                                     ? 'Mostrar contraseña'

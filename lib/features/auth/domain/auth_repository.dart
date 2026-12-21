@@ -11,12 +11,17 @@ abstract interface class AuthRepository {
   /// Inicia sesión con correo electrónico y contraseña.
   Future<AuthUser> login({required String email, required String password});
 
-  /// Registra una cuenta nueva sin invitación y devuelve la sesión iniciada.
+  /// Registra una cuenta nueva y devuelve la sesión iniciada.
+  ///
+  /// Sin [invitationCode] el registro es abierto. Con un código de 9 dígitos,
+  /// el servidor valida y consume la invitación y vincula la cuenta con quien
+  /// invitó mediante un contacto y una conversación directa.
   Future<AuthUser> register({
     required String email,
     required String password,
     required String displayName,
     required String publicId,
+    String? invitationCode,
   });
 
   /// Cierra la sesión y limpia la persistencia local.

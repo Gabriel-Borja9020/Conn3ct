@@ -13,6 +13,10 @@ const REGISTER_MAX_ATTEMPTS = 30;
 const GENERIC_INVITATION_ERROR = "La invitación no es válida o ya no está disponible.";
 const RATE_LIMIT_TABLE = "seraph_rate_limits";
 const USER_SEARCH_PER_PAGE = 5;
+const INVITATION_CREATE_WINDOW_MS = 60 * 60 * 1000;
+const INVITATION_CREATE_MAX_ATTEMPTS = 10;
+const CONVERSATIONS_PER_PAGE = 20;
+const MESSAGE_MAX_LENGTH = 2000;
 
 function getInvitationPepper() {
   const pepper = $os.getenv("SERAPH_INVITATION_PEPPER");
@@ -102,11 +106,54 @@ function checkRegisterRateLimit(app, ip) {
   });
 }
 
+// Personal invitation codes can be issued by authenticated users via
+// `/api/seraph/invitations/create`. Limit abuse per account using the same
+// persistent auxiliary rate-limit table as registration.
+function checkInvitationRateLimit(app, userId) {
+  const now = Date.now();
+  const cutoff = now - INVITATION_CREATE_WINDOW_MS;
+  const key = "invite:" + String(userId || "unknown").slice(0, 121);
+
+  app.auxRunInTransaction((txApp) => {
+    txApp
+      .auxDB()
+      .newQuery(`DELETE FROM ${RATE_LIMIT_TABLE} WHERE attempt_at < {:cutoff}`)
+      .bind({ cutoff: cutoff })
+      .execute();
+
+    const row = new DynamicModel({ count: 0 });
+    txApp
+      .auxDB()
+      .newQuery(
+        `SELECT COUNT(*) AS count FROM ${RATE_LIMIT_TABLE} WHERE limit_key = {:key} AND attempt_at >= {:cutoff}`,
+      )
+      .bind({ key: key, cutoff: cutoff })
+      .one(row);
+
+    if (Number(row.count) >= INVITATION_CREATE_MAX_ATTEMPTS) {
+      throw new TooManyRequestsError(
+        "Has generado demasiadas invitaciones. Espera antes de intentarlo de nuevo.",
+      );
+    }
+
+    txApp
+      .auxDB()
+      .newQuery(
+        `INSERT INTO ${RATE_LIMIT_TABLE} (limit_key, attempt_at) VALUES ({:key}, {:now})`,
+      )
+      .bind({ key: key, now: now })
+      .execute();
+  });
+}
+
 module.exports = {
   INVITATION_TTL_MS,
   GENERIC_INVITATION_ERROR,
   RATE_LIMIT_TABLE,
   USER_SEARCH_PER_PAGE,
+  INVITATION_CREATE_MAX_ATTEMPTS,
+  CONVERSATIONS_PER_PAGE,
+  MESSAGE_MAX_LENGTH,
   getInvitationPepper,
   hashInvitationCode,
   pbDateAfter,
@@ -115,4 +162,5 @@ module.exports = {
   toPublicUser,
   generateInvitationCode,
   checkRegisterRateLimit,
+  checkInvitationRateLimit,
 };

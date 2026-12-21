@@ -283,6 +283,31 @@ void main() {
       expect(ctx.store.value, contains(validToken));
     });
 
+    test('register con código envía la invitación normalizada', () async {
+      Map<String, dynamic>? sentBody;
+      final ctx = createClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/seraph/register');
+        sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse({
+          'token': validToken,
+          'record': recordJson(id: 'user_b', email: 'b@example.com'),
+          'meta': <String, dynamic>{},
+        });
+      });
+      final repository = PocketBaseAuthRepository(ctx.client);
+
+      await repository.register(
+        email: 'b@example.com',
+        password: 'Password123!',
+        displayName: 'Usuario B',
+        publicId: 'usuario_b',
+        invitationCode: ' 482 910 375 ',
+      );
+
+      expect(sentBody?['invitation_code'], '482910375');
+    });
+
     test('register rechazado expone el mensaje seguro del servidor', () async {
       final ctx = createClient((request) async {
         return jsonResponse({

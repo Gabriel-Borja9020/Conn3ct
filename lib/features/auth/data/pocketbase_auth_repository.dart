@@ -76,8 +76,10 @@ class PocketBaseAuthRepository implements AuthRepository {
     required String password,
     required String displayName,
     required String publicId,
+    String? invitationCode,
   }) async {
     try {
+      final normalizedCode = invitationCode?.replaceAll(RegExp(r'\s+'), '');
       final response = await _client.send<Map<String, dynamic>>(
         '/api/seraph/register',
         method: 'POST',
@@ -86,6 +88,8 @@ class PocketBaseAuthRepository implements AuthRepository {
           'password': password,
           'display_name': displayName.trim(),
           'public_id': publicId.trim().toLowerCase(),
+          if (normalizedCode != null && normalizedCode.isNotEmpty)
+            'invitation_code': normalizedCode,
         },
       );
 

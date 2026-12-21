@@ -21,9 +21,12 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
   final _confirmController = TextEditingController();
   final _displayNameController = TextEditingController();
   final _publicIdController = TextEditingController();
+  final _invitationCodeController = TextEditingController();
+  final _invitationCodeFocus = FocusNode();
 
   bool _showPassword = false;
   bool _showConfirmation = false;
+  bool _useInvitationCode = false;
   bool _submitting = false;
   String? _error;
 
@@ -34,7 +37,29 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
     _confirmController.dispose();
     _displayNameController.dispose();
     _publicIdController.dispose();
+    _invitationCodeController.dispose();
+    _invitationCodeFocus.dispose();
     super.dispose();
+  }
+
+  void _toggleInvitationCode() {
+    if (_submitting) {
+      return;
+    }
+    setState(() {
+      _useInvitationCode = !_useInvitationCode;
+      _error = null;
+      if (!_useInvitationCode) {
+        _invitationCodeController.clear();
+      }
+    });
+    if (_useInvitationCode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _invitationCodeFocus.requestFocus();
+        }
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -56,10 +81,13 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
             password: _passwordController.text,
             displayName: _displayNameController.text.trim(),
             publicId: _publicIdController.text.trim().toLowerCase(),
+            invitationCode: _useInvitationCode
+                ? _invitationCodeController.text.trim()
+                : null,
           );
       TextInput.finishAutofillContext();
       if (mounted) {
-        context.go('/');
+        context.go('/conversaciones');
       }
     } on AppError catch (error) {
       if (!mounted) {
@@ -107,28 +135,68 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.person_add_alt_1,
-                            size: 40,
-                            color: theme.colorScheme.primary,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Image.asset(
+                              'assets/branding/seraph_conn3ct.png',
+                              width: 154,
+                              fit: BoxFit.contain,
+                              semanticLabel: 'Seraph Conn3ct',
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Text(
                             'Crear cuenta',
                             style: theme.textTheme.headlineMedium,
-                            textAlign: TextAlign.center,
+                            textAlign: TextAlign.start,
                           ),
                           const SizedBox(height: 8),
                           Text(
                             'Introduce tus datos para registrarte.',
                             style: theme.textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
+                            textAlign: TextAlign.start,
                           ),
                           if (_error != null) ...[
                             const SizedBox(height: 20),
                             AuthMessage(message: _error!),
                           ],
                           const SizedBox(height: 24),
+                          if (_useInvitationCode) ...[
+                            TextFormField(
+                              key: const ValueKey('invitation-code-field'),
+                              controller: _invitationCodeController,
+                              focusNode: _invitationCodeFocus,
+                              enabled: !_submitting,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(9),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Código de invitación',
+                                helperText: 'Código de 9 dígitos que te compartió quien te invitó',
+                                prefixIcon: Icon(
+                                  Icons.confirmation_number_outlined,
+                                ),
+                              ),
+                              validator: (value) {
+                                final code = (value ?? '').replaceAll(
+                                  RegExp(r'\s+'),
+                                  '',
+                                );
+                                if (code.isEmpty) {
+                                  return 'Escribe el código de invitación.';
+                                }
+                                if (!RegExp(r'^[0-9]{9}$').hasMatch(code)) {
+                                  return 'El código debe tener 9 dígitos.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           TextFormField(
                             controller: _emailController,
                             enabled: !_submitting,
@@ -138,7 +206,6 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                             autocorrect: false,
                             decoration: const InputDecoration(
                               labelText: 'Correo electrónico',
-                              border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.mail_outline),
                             ),
                             validator: (value) {
@@ -163,7 +230,6 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                             decoration: InputDecoration(
                               labelText: 'Contraseña',
                               helperText: 'Mínimo 8 caracteres',
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
                                 tooltip: _showPassword
@@ -204,7 +270,6 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                             autofillHints: const [AutofillHints.newPassword],
                             decoration: InputDecoration(
                               labelText: 'Confirmar contraseña',
-                              border: const OutlineInputBorder(),
                               prefixIcon: const Icon(Icons.lock_outline),
                               suffixIcon: IconButton(
                                 tooltip: _showConfirmation
@@ -236,7 +301,6 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                             maxLength: 40,
                             decoration: const InputDecoration(
                               labelText: 'Nombre visible',
-                              border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.badge_outlined),
                             ),
                             validator: (value) {
@@ -266,7 +330,6 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                             decoration: const InputDecoration(
                               labelText: 'Identificador público',
                               helperText: '3 a 20 caracteres: letras minúsculas, números o guion bajo',
-                              border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.alternate_email),
                             ),
                             validator: (value) {
@@ -300,6 +363,23 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                                 ? null
                                 : () => context.go('/iniciar-sesion'),
                             child: const Text('Ya tengo una cuenta'),
+                          ),
+                          const SizedBox(height: 4),
+                          OutlinedButton.icon(
+                            key: const ValueKey('invitation-code-button'),
+                            onPressed: _submitting
+                                ? null
+                                : _toggleInvitationCode,
+                            icon: Icon(
+                              _useInvitationCode
+                                  ? Icons.close
+                                  : Icons.confirmation_number_outlined,
+                            ),
+                            label: Text(
+                              _useInvitationCode
+                                  ? 'Quitar código'
+                                  : 'Tengo un código',
+                            ),
                           ),
                         ],
                       ),

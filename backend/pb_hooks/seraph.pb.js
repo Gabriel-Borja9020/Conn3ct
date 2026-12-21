@@ -20,8 +20,12 @@
 //   SERAPH_INVITATION_PEPPER=<at least 32 random characters>
 
 // POST /api/seraph/register
-// Public open-registration route. Creates the account and returns a standard
+// Public registration route. Creates the account and returns a standard
 // PocketBase auth response so the client enters the platform automatically.
+// Registration is open by default. When `invitation_code` is supplied, the
+// personal 9-digit invitation is validated and consumed atomically, and the
+// new account is linked to its inviter with a contact and a direct
+// conversation so both can talk without searching for each other.
 routerAdd("POST", "/api/seraph/register", (e) => {
   const lib = require(`${__hooks}/seraph_lib.js`);
 
@@ -32,6 +36,14 @@ routerAdd("POST", "/api/seraph/register", (e) => {
   const password = typeof body.password === "string" ? body.password : "";
   const displayName = String(body.display_name || "").trim();
   const publicId = String(body.public_id || "").trim().toLowerCase();
+  const rawInvitationCode = body.invitation_code;
+  const hasInvitationCode =
+    rawInvitationCode !== undefined &&
+    rawInvitationCode !== null &&
+    String(rawInvitationCode).trim() !== "";
+  const invitationCode = hasInvitationCode
+    ? lib.normalizeInvitationCode(String(rawInvitationCode))
+    : "";
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     throw new BadRequestError("El correo electrónico no es válido.");
@@ -51,10 +63,50 @@ routerAdd("POST", "/api/seraph/register", (e) => {
       "El identificador público debe tener entre 3 y 20 caracteres (letras minúsculas, números o guion bajo).",
     );
   }
+  if (hasInvitationCode && !lib.isValidInvitationCode(invitationCode)) {
+    throw new BadRequestError(lib.GENERIC_INVITATION_ERROR);
+  }
 
   let createdUser = null;
 
   e.app.runInTransaction((txApp) => {
+    let invitation = null;
+    let inviter = null;
+
+    if (hasInvitationCode) {
+      const matches = txApp.findRecordsByFilter(
+        "invitations",
+        "code_hash = {:hash} && revoked = false",
+        "",
+        1,
+        0,
+        { hash: lib.hashInvitationCode(invitationCode) },
+      );
+      if (matches.length !== 1) {
+        throw new BadRequestError(lib.GENERIC_INVITATION_ERROR);
+      }
+      invitation = matches[0];
+      if (invitation.getString("used_at") !== "") {
+        throw new BadRequestError(lib.GENERIC_INVITATION_ERROR);
+      }
+      const expiresAt = Date.parse(
+        invitation.getString("expires_at").replace(" ", "T"),
+      );
+      if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+        throw new BadRequestError(lib.GENERIC_INVITATION_ERROR);
+      }
+
+      const inviterId = invitation.getString("created_by");
+      if (inviterId) {
+        try {
+          inviter = txApp.findRecordById("users", inviterId);
+        } catch (err) {
+          // Invitations issued by a superuser have no inviter user to link.
+          inviter = null;
+        }
+      }
+    }
+
     const existingEmail = txApp.findRecordsByFilter(
       "users",
       "email = {:email}",
@@ -93,6 +145,46 @@ routerAdd("POST", "/api/seraph/register", (e) => {
     user.set("discoverable", true);
     txApp.save(user);
 
+    if (inviter && inviter.id !== user.id) {
+      const pair = [inviter.id, user.id].sort();
+      const existingContact = txApp.findRecordsByFilter(
+        "contacts",
+        "user_a = {:a} && user_b = {:b}",
+        "",
+        1,
+        0,
+        { a: pair[0], b: pair[1] },
+      );
+      if (existingContact.length === 0) {
+        const contacts = txApp.findCollectionByNameOrId("contacts");
+        const contact = new Record(contacts);
+        contact.set("user_a", pair[0]);
+        contact.set("user_b", pair[1]);
+        txApp.save(contact);
+      }
+
+      const existingConversation = txApp.findRecordsByFilter(
+        "conversations",
+        "participants.id ?= {:a} && participants.id ?= {:b}",
+        "",
+        1,
+        0,
+        { a: inviter.id, b: user.id },
+      );
+      if (existingConversation.length === 0) {
+        const conversations = txApp.findCollectionByNameOrId("conversations");
+        const conversation = new Record(conversations);
+        conversation.set("participants", [inviter.id, user.id]);
+        conversation.set("last_activity", lib.pbDateAfter(0));
+        txApp.save(conversation);
+      }
+    }
+
+    if (invitation) {
+      invitation.set("used_at", lib.pbDateAfter(0));
+      txApp.save(invitation);
+    }
+
     createdUser = user;
   });
 
@@ -100,6 +192,46 @@ routerAdd("POST", "/api/seraph/register", (e) => {
   // the MVP. The token is still issued for the newly created record.
   return $apis.recordAuthResponse(e, createdUser, "");
 });
+
+// POST /api/seraph/invitations/create (authenticated users)
+// Any authenticated user can issue a personal 9-digit code valid for 24
+// hours. Only its HMAC is stored; the plain code is returned once and never
+// logged. Ownership is derived from the authenticated record, never from the
+// request body. This route does not change open registration.
+routerAdd(
+  "POST",
+  "/api/seraph/invitations/create",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    lib.checkInvitationRateLimit(e.app, e.auth.id);
+
+    const code = lib.generateInvitationCode();
+    const expiresAt = lib.pbDateAfter(lib.INVITATION_TTL_MS);
+
+    const collection = e.app.findCollectionByNameOrId("invitations");
+    const invitation = new Record(collection);
+    invitation.set("code_hash", lib.hashInvitationCode(code));
+    invitation.set("expires_at", expiresAt);
+    invitation.set("revoked", false);
+    invitation.set("created_by", e.auth.id);
+    e.app.save(invitation);
+
+    e.app.logger().info(
+      "Invitation issued",
+      "invitationId",
+      invitation.id,
+      "userId",
+      e.auth.id,
+    );
+
+    return e.json(200, {
+      id: invitation.id,
+      code: code,
+      expires_at: expiresAt,
+    });
+  },
+  $apis.requireAuth("users"),
+);
 
 // POST /api/seraph/invitations (superuser only)
 // Generates a 9-digit code, stores only its HMAC and returns the plain code
@@ -167,6 +299,152 @@ routerAdd(
     return e.json(200, { id: invitation.id, revoked: true });
   },
   $apis.requireSuperuserAuth(),
+);
+
+// GET /api/seraph/conversations?page=<n> (authenticated users)
+// Returns only conversations where the authenticated user is a participant,
+// ordered by most recent activity. For direct conversations it includes the
+// public projection of the other participant so the UI can show who invited
+// the user without exposing private fields.
+routerAdd(
+  "GET",
+  "/api/seraph/conversations",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    const perPage = lib.CONVERSATIONS_PER_PAGE;
+    const query = e.requestInfo().query || {};
+    const pageRaw = String(query.page || "1");
+    let page = 1;
+    if (/^[0-9]{1,6}$/.test(pageRaw)) {
+      page = parseInt(pageRaw, 10);
+      if (page < 1) {
+        page = 1;
+      }
+    }
+
+    const offset = (page - 1) * perPage;
+    const records = e.app.findRecordsByFilter(
+      "conversations",
+      "participants.id ?= {:uid}",
+      "-last_activity,-id",
+      perPage + 1,
+      offset,
+      { uid: e.auth.id },
+    );
+
+    const hasMore = records.length > perPage;
+    const items = records.slice(0, perPage).map((record) => {
+      const participants = record.getStringSlice("participants");
+      let peer = null;
+      for (let i = 0; i < participants.length; i++) {
+        const participantId = participants[i];
+        if (participantId && participantId !== e.auth.id) {
+          try {
+            peer = lib.toPublicUser(
+              e.app.findRecordById("users", participantId),
+            );
+          } catch (err) {
+            peer = null;
+          }
+          break;
+        }
+      }
+
+      let lastMessage = null;
+      const lastMessageId = record.getString("last_message");
+      if (lastMessageId) {
+        try {
+          const message = e.app.findRecordById("messages", lastMessageId);
+          lastMessage = {
+            id: message.id,
+            sender: message.getString("sender"),
+            content: message.getString("content"),
+            created: message.getString("created"),
+          };
+        } catch (err) {
+          lastMessage = null;
+        }
+      }
+
+      return {
+        id: record.id,
+        last_activity: record.getString("last_activity"),
+        peer: peer,
+        last_message: lastMessage,
+      };
+    });
+
+    return e.json(200, {
+      items: items,
+      page: page,
+      per_page: perPage,
+      has_more: hasMore,
+    });
+  },
+  $apis.requireAuth("users"),
+);
+
+// POST /api/seraph/messages/send (authenticated members only)
+// Derives the sender from the authenticated session, verifies that the user
+// belongs to the conversation and updates the conversation activity
+// atomically with the new message.
+routerAdd(
+  "POST",
+  "/api/seraph/messages/send",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    const body = e.requestInfo().body || {};
+    const conversationId = String(body.conversation_id || "").trim();
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+
+    if (!conversationId) {
+      throw new BadRequestError("La conversación no es válida.");
+    }
+    if (content.length < 1 || content.length > lib.MESSAGE_MAX_LENGTH) {
+      throw new BadRequestError(
+        `El mensaje debe tener entre 1 y ${lib.MESSAGE_MAX_LENGTH} caracteres.`,
+      );
+    }
+
+    let createdMessage = null;
+    e.app.runInTransaction((txApp) => {
+      let conversation = null;
+      try {
+        conversation = txApp.findRecordById("conversations", conversationId);
+      } catch (err) {
+        throw new NotFoundError("La conversación no está disponible.");
+      }
+
+      const participants = conversation.getStringSlice("participants");
+      if (participants.indexOf(e.auth.id) === -1) {
+        throw new ForbiddenError(
+          "No tienes permiso para escribir en esta conversación.",
+        );
+      }
+
+      const collection = txApp.findCollectionByNameOrId("messages");
+      const message = new Record(collection);
+      message.set("conversation", conversationId);
+      message.set("sender", e.auth.id);
+      message.set("content", content);
+      txApp.save(message);
+
+      conversation.set("last_activity", lib.pbDateAfter(0));
+      conversation.set("last_message", message.id);
+      txApp.save(conversation);
+
+      createdMessage = message;
+    });
+
+    return e.json(200, {
+      id: createdMessage.id,
+      conversation_id: conversationId,
+      sender: e.auth.id,
+      content: content,
+      created: createdMessage.getString("created"),
+    });
+  },
+  $apis.requireAuth("users"),
 );
 
 // Users may only update their own profile through the native API

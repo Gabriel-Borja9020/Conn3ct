@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../design/seraph_design.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/welcome/presentation/welcome_page.dart';
 import '../features/registration/presentation/registration_page.dart';
@@ -42,11 +43,7 @@ class SeraphApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Seraph Conn3ct',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff2563eb)),
-        scaffoldBackgroundColor: const Color(0xfff4f7fc),
-        useMaterial3: true,
-      ),
+      theme: SeraphDesign.theme(),
       routerConfig: ref.watch(routerProvider),
     );
   }
