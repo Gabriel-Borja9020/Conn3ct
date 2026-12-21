@@ -20,6 +20,10 @@ Se añadió **Explorar chat de muestra** desde la bienvenida. La vista adapta la
 
 El chat de muestra ahora permite buscar por nombre, conservar borradores al cambiar de conversación, escribir varias líneas e insertar emojis. Los borradores se conservan mientras la pantalla está abierta.
 
+Se integró `unicode_emojis` 0.6.0 con un panel de emojis por categorías, búsqueda, recientes y variantes de tono de piel. El catálogo se muestra en el chat de muestra. La búsqueda incluye términos frecuentes en español y nombres Unicode en inglés. Los recientes duran mientras la pantalla está abierta.
+
+El análisis Flutter pasó y se aprobaron 11 pruebas. Se compiló una distribución Windows Release en `build/distribution/SeraphConn3ct-emoji/` para conservar abierta la versión anterior. La primera biblioteca visual evaluada requería enlaces simbólicos de Windows, por lo que se eligió un catálogo Dart sin ese requisito.
+
 `flutter analyze` pasó sin incidencias y las 10 pruebas de Flutter pasaron. Se recompilaron correctamente Windows Debug y Release con estas mejoras.
 
 Se añadió el SDK PocketBase 0.26.0, un proveedor Riverpod y una URL base configurable mediante `POCKETBASE_URL`. La consulta de salud con el SDK desde `tool/check_pocketbase.dart` respondió correctamente en `http://127.0.0.1:8090`.

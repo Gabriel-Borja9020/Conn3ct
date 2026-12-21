@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unicode_emojis/unicode_emojis.dart';
 
 import '../domain/demo_conversations.dart';
+import 'emoji_panel.dart';
 
 class ChatDemoPage extends ConsumerStatefulWidget {
   const ChatDemoPage({super.key});
@@ -15,6 +17,7 @@ class _ChatDemoPageState extends ConsumerState<ChatDemoPage> {
   String? _selected;
   String _query = '';
   final _drafts = <String, String>{};
+  List<Emoji> _recentEmoji = [];
   final _composer = TextEditingController();
 
   @override
@@ -49,6 +52,25 @@ class _ChatDemoPageState extends ConsumerState<ChatDemoPage> {
     _composer.value = TextEditingValue(
       text: value.text.replaceRange(start, end, emoji),
       selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+  }
+
+  void _openEmojiPanel(String conversationId) {
+    FocusScope.of(context).unfocus();
+    showEmojiPanel(
+      context,
+      recent: _recentEmoji,
+      onSelected: (emoji) {
+        if (!mounted) return;
+        setState(() {
+          _selected ??= conversationId;
+          _recentEmoji = [
+            emoji,
+            ..._recentEmoji.where((item) => item.emoji != emoji.emoji),
+          ].take(40).toList();
+        });
+        _insertEmoji(emoji.emoji);
+      },
     );
   }
 
@@ -98,12 +120,7 @@ class _ChatDemoPageState extends ConsumerState<ChatDemoPage> {
                         setState(() => _selected = selected.id);
                       }
                     },
-                    onEmoji: (emoji) {
-                      if (_selected == null) {
-                        setState(() => _selected = selected.id);
-                      }
-                      _insertEmoji(emoji);
-                    },
+                    onEmoji: () => _openEmojiPanel(selected.id),
                     onBack: wide ? null : () => _backToList(selected.id),
                   );
             if (wide) {
@@ -203,7 +220,7 @@ class _ChatPanel extends StatelessWidget {
   final TextEditingController composer;
   final VoidCallback onSend;
   final VoidCallback onChanged;
-  final ValueChanged<String> onEmoji;
+  final VoidCallback onEmoji;
   final VoidCallback? onBack;
 
   @override
@@ -279,14 +296,10 @@ class _ChatPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              PopupMenuButton<String>(
+              IconButton(
                 tooltip: 'Añadir emoji',
                 icon: const Icon(Icons.emoji_emotions_outlined),
-                onSelected: onEmoji,
-                itemBuilder: (context) => [
-                  for (final emoji in ['😀', '👍', '❤️', '🎉', '😂'])
-                    PopupMenuItem(value: emoji, child: Text(emoji)),
-                ],
+                onPressed: onEmoji,
               ),
               const SizedBox(width: 8),
               FilledButton(onPressed: onSend, child: const Text('Enviar')),

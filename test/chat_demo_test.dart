@@ -61,7 +61,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Borrador');
     await tester.tap(find.byTooltip('Añadir emoji'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'pulgar');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('👍'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Conversaciones'));
     await tester.pumpAndSettle();
