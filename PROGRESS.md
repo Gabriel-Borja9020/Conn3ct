@@ -1,5 +1,12 @@
 # Progreso de Seraph Conn3ct
 
+## Versión visual 0.2.0
+
+- El logo PNG del propietario aparece en grande en la bienvenida y sustituye el icono y título anteriores. Se conservan el original y una copia recortada en `assets/branding/`.
+- `flutter analyze` y las 11 pruebas pasaron. Se verificó la compilación Windows Release con el logo incluido.
+- Distribución Windows en `build/distribution/SeraphConn3ct-v0.2.0-ui-preview/`.
+- Esta versión es una vista previa visual. Se conserva la lectura básica de PocketBase y el backend completo continúa pendiente.
+
 ## Etapas completadas
 
 ### Etapa 1 — Estructura Flutter

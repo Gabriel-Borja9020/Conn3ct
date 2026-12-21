@@ -7,7 +7,7 @@ void main() {
   testWidgets('La ruta inicial muestra la bienvenida', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: SeraphApp()));
     await tester.pumpAndSettle();
-    expect(find.text('Seraph Conn3ct'), findsOneWidget);
+    expect(find.byKey(const ValueKey('welcome-logo')), findsOneWidget);
     expect(find.text('Mensajería para Android y Windows'), findsOneWidget);
   });
 
