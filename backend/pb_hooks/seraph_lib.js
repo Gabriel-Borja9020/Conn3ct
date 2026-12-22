@@ -54,6 +54,30 @@ function toPublicUser(record) {
   };
 }
 
+// Finds a direct conversation that contains both users. PocketBase does not
+// evaluate two `?=` conditions over the same multi-relation in one filter, so
+// we query by one participant and verify the second one in code.
+function findDirectConversation(app, userA, userB) {
+  const records = app.findRecordsByFilter(
+    "conversations",
+    "participants.id ?= {:uid}",
+    "-last_activity,-id",
+    500,
+    0,
+    { uid: userA },
+  );
+  for (let i = 0; i < records.length; i++) {
+    const participants = records[i].getStringSlice("participants");
+    if (
+      participants.indexOf(userA) !== -1 &&
+      participants.indexOf(userB) !== -1
+    ) {
+      return records[i];
+    }
+  }
+  return null;
+}
+
 function isValidInvitationCode(code) {
   return /^[0-9]{9}$/.test(code);
 }
@@ -160,6 +184,7 @@ module.exports = {
   normalizeInvitationCode,
   isValidInvitationCode,
   toPublicUser,
+  findDirectConversation,
   generateInvitationCode,
   checkRegisterRateLimit,
   checkInvitationRateLimit,

@@ -99,6 +99,53 @@ void main() {
       },
     );
 
+    test(
+      'requestConversation crea la solicitud y devuelve la conversación',
+      () async {
+        Map<String, dynamic>? sentBody;
+        final client = clientFor((request) async {
+          expect(request.method, 'POST');
+          expect(request.url.path, '/api/seraph/contacts/request');
+          sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return jsonResponse({
+            'conversation_id': 'conv_9',
+            'peer': {
+              'id': 'user_a',
+              'public_id': 'ana_1',
+              'display_name': 'Ana 1',
+              'bio': '',
+            },
+            'created': true,
+          });
+        });
+        final repository = PocketBaseConversationRepository(client);
+
+        final conversation = await repository.requestConversation('user_a');
+
+        expect(sentBody, {'user_id': 'user_a'});
+        expect(conversation.id, 'conv_9');
+        expect(conversation.title, 'Ana 1');
+        expect(conversation.peerId, 'user_a');
+        expect(conversation.peerPublicId, 'ana_1');
+      },
+    );
+
+    test('requestConversation traduce un perfil no disponible', () async {
+      final client = clientFor((request) async {
+        return jsonResponse({
+          'code': 404,
+          'message': 'El perfil solicitado no está disponible.',
+          'data': <String, dynamic>{},
+        }, status: 404);
+      });
+      final repository = PocketBaseConversationRepository(client);
+
+      await expectLater(
+        repository.requestConversation('user_x'),
+        throwsA(isA<NotFoundError>()),
+      );
+    });
+
     test('sendMessage traduce un error de permiso', () async {
       final client = clientFor((request) async {
         return jsonResponse({

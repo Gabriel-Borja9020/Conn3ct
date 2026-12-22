@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../design/seraph_design.dart';
+import '../../conversations/data/conversation_repository.dart';
 import '../domain/public_user.dart';
 import 'user_search_controller.dart';
 
@@ -11,7 +12,10 @@ import 'user_search_controller.dart';
 /// Solo muestra la proyección pública que entrega el servidor (nombre visible,
 /// identificador público y biografía); nunca correo ni datos de autenticación.
 class UserSearchPanel extends ConsumerWidget {
-  const UserSearchPanel({super.key});
+  const UserSearchPanel({super.key, this.onConversationStarted});
+
+  /// Se invoca cuando el perfil abre una conversación tras enviar la solicitud.
+  final ValueChanged<ConversationRecord>? onConversationStarted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +53,11 @@ class UserSearchPanel extends ConsumerWidget {
                 'No hay perfiles visibles que coincidan con ese identificador.',
           );
         }
-        return _ResultsList(state: state, onLoadMore: controller.loadMore);
+        return _ResultsList(
+          state: state,
+          onLoadMore: controller.loadMore,
+          onConversationStarted: onConversationStarted,
+        );
     }
   }
 }
@@ -102,10 +110,15 @@ class _SearchMessage extends StatelessWidget {
 }
 
 class _ResultsList extends StatelessWidget {
-  const _ResultsList({required this.state, required this.onLoadMore});
+  const _ResultsList({
+    required this.state,
+    required this.onLoadMore,
+    required this.onConversationStarted,
+  });
 
   final UserSearchState state;
   final Future<void> Function() onLoadMore;
+  final ValueChanged<ConversationRecord>? onConversationStarted;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +137,10 @@ class _ResultsList extends StatelessWidget {
           itemBuilder: (context, index) {
             if (index < state.items.length) {
               final user = state.items[index];
-              return _UserResultCard(user: user);
+              return _UserResultCard(
+                user: user,
+                onConversationStarted: onConversationStarted,
+              );
             }
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -138,15 +154,22 @@ class _ResultsList extends StatelessWidget {
 }
 
 class _UserResultCard extends StatelessWidget {
-  const _UserResultCard({required this.user});
+  const _UserResultCard({
+    required this.user,
+    required this.onConversationStarted,
+  });
 
   final PublicUser user;
+  final ValueChanged<ConversationRecord>? onConversationStarted;
 
-  Future<void> _openProfile(BuildContext context) {
-    return showDialog<void>(
+  Future<void> _openProfile(BuildContext context) async {
+    final conversation = await showDialog<ConversationRecord>(
       context: context,
       builder: (context) => _PublicProfileDialog(user: user),
     );
+    if (conversation != null) {
+      onConversationStarted?.call(conversation);
+    }
   }
 
   @override
@@ -186,14 +209,59 @@ class _UserResultCard extends StatelessWidget {
   }
 }
 
-class _PublicProfileDialog extends StatelessWidget {
+class _PublicProfileDialog extends ConsumerStatefulWidget {
   const _PublicProfileDialog({required this.user});
 
   final PublicUser user;
 
   @override
+  ConsumerState<_PublicProfileDialog> createState() =>
+      _PublicProfileDialogState();
+}
+
+class _PublicProfileDialogState extends ConsumerState<_PublicProfileDialog> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _sendRequest() async {
+    if (_sending) {
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final conversation = await ref
+          .read(conversationRepositoryProvider)
+          .requestConversation(widget.user.id);
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(conversation);
+    } on AppError catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _error = error.userMessage;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _error = const UnexpectedError().userMessage;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final user = widget.user;
     final bio = user.bio.trim();
     return AlertDialog(
       title: const Text('Perfil público'),
@@ -229,14 +297,41 @@ class _PublicProfileDialog extends StatelessWidget {
                 style: theme.textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _sending ? null : () => Navigator.of(context).pop(),
           child: const Text('Cerrar'),
+        ),
+        FilledButton(
+          key: const ValueKey('send-request-button'),
+          onPressed: _sending ? null : _sendRequest,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_sending) ...[
+                const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+              ],
+              const Text('Enviar solicitud'),
+            ],
+          ),
         ),
       ],
     );

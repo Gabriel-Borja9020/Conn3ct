@@ -163,15 +163,12 @@ routerAdd("POST", "/api/seraph/register", (e) => {
         txApp.save(contact);
       }
 
-      const existingConversation = txApp.findRecordsByFilter(
-        "conversations",
-        "participants.id ?= {:a} && participants.id ?= {:b}",
-        "",
-        1,
-        0,
-        { a: inviter.id, b: user.id },
+      const existingConversation = lib.findDirectConversation(
+        txApp,
+        inviter.id,
+        user.id,
       );
-      if (existingConversation.length === 0) {
+      if (!existingConversation) {
         const conversations = txApp.findCollectionByNameOrId("conversations");
         const conversation = new Record(conversations);
         conversation.set("participants", [inviter.id, user.id]);
@@ -442,6 +439,88 @@ routerAdd(
       sender: e.auth.id,
       content: content,
       created: createdMessage.getString("created"),
+    });
+  },
+  $apis.requireAuth("users"),
+);
+
+// POST /api/seraph/contacts/request (authenticated users)
+// "Enviar solicitud": links the authenticated user with another discoverable
+// user by creating the contact pair and the direct conversation if they do not
+// exist yet. The operation is idempotent and returns the existing or newly
+// created conversation so the client can open the chat immediately. Realtime
+// subscribers of both participants receive the new conversation/messages.
+routerAdd(
+  "POST",
+  "/api/seraph/contacts/request",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    const body = e.requestInfo().body || {};
+    const targetId = String(body.user_id || "").trim();
+
+    if (!targetId) {
+      throw new BadRequestError("El usuario no es válido.");
+    }
+    if (targetId === e.auth.id) {
+      throw new BadRequestError(
+        "No puedes enviarte una solicitud a ti mismo.",
+      );
+    }
+
+    let target = null;
+    try {
+      target = e.app.findRecordById("users", targetId);
+    } catch (err) {
+      throw new NotFoundError("El perfil solicitado no está disponible.");
+    }
+    if (!target.getBool("discoverable")) {
+      throw new NotFoundError("El perfil solicitado no está disponible.");
+    }
+
+    let conversationId = "";
+    let created = false;
+
+    e.app.runInTransaction((txApp) => {
+      const pair = [e.auth.id, targetId].sort();
+      const existingContact = txApp.findRecordsByFilter(
+        "contacts",
+        "user_a = {:a} && user_b = {:b}",
+        "",
+        1,
+        0,
+        { a: pair[0], b: pair[1] },
+      );
+      if (existingContact.length === 0) {
+        const contacts = txApp.findCollectionByNameOrId("contacts");
+        const contact = new Record(contacts);
+        contact.set("user_a", pair[0]);
+        contact.set("user_b", pair[1]);
+        txApp.save(contact);
+      }
+
+      const existingConversation = lib.findDirectConversation(
+        txApp,
+        e.auth.id,
+        targetId,
+      );
+      if (existingConversation) {
+        conversationId = existingConversation.id;
+        return;
+      }
+
+      const conversations = txApp.findCollectionByNameOrId("conversations");
+      const conversation = new Record(conversations);
+      conversation.set("participants", [e.auth.id, targetId]);
+      conversation.set("last_activity", lib.pbDateAfter(0));
+      txApp.save(conversation);
+      conversationId = conversation.id;
+      created = true;
+    });
+
+    return e.json(200, {
+      conversation_id: conversationId,
+      peer: lib.toPublicUser(target),
+      created: created,
     });
   },
   $apis.requireAuth("users"),

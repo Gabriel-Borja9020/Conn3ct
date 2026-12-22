@@ -15,6 +15,8 @@ Future<void> _openConversations(
   WidgetTester tester,
   FakeUserDirectoryRepository directory, {
   Size size = const Size(900, 1100),
+  ConversationRepository conversationRepository =
+      const EmptyConversationRepository(),
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -24,7 +26,7 @@ Future<void> _openConversations(
     ProviderScope(
       overrides: [
         conversationRepositoryProvider.overrideWithValue(
-          const EmptyConversationRepository(),
+          conversationRepository,
         ),
         userDirectoryRepositoryProvider.overrideWithValue(directory),
         userSearchDebounceProvider.overrideWithValue(Duration.zero),
@@ -35,6 +37,48 @@ Future<void> _openConversations(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Abrir conversaciones'));
   await tester.pumpAndSettle();
+}
+
+class _RequestConversationRepository extends EmptyConversationRepository {
+  final requested = <String>[];
+  final sent = <(String, String)>[];
+  final _messages = <MessageRecord>[];
+  Object? error;
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    final failure = error;
+    if (failure != null) {
+      throw failure;
+    }
+    requested.add(userId);
+    return const ConversationRecord(
+      'c_new',
+      null,
+      peerId: 'u1',
+      peerPublicId: 'ana_1',
+      peerName: 'Ana 1',
+    );
+  }
+
+  @override
+  Future<RecordsPage<MessageRecord>> messages(
+    String conversationId,
+    int page,
+  ) async {
+    return RecordsPage(List.of(_messages), hasMore: false);
+  }
+
+  @override
+  Future<MessageRecord> sendMessage(
+    String conversationId,
+    String content,
+  ) async {
+    sent.add((conversationId, content));
+    final message = MessageRecord('m${_messages.length + 1}', 'me', content);
+    _messages.add(message);
+    return message;
+  }
 }
 
 List<PublicUser> _anaUsers(int count) {
@@ -117,6 +161,73 @@ void main() {
       expect(find.text('No hay conversaciones disponibles.'), findsOneWidget);
     },
   );
+
+  testWidgets('El perfil permite enviar solicitud y abre el chat', (
+    tester,
+  ) async {
+    final directory = FakeUserDirectoryRepository(_anaUsers(1));
+    final conversations = _RequestConversationRepository();
+    await _openConversations(
+      tester,
+      directory,
+      conversationRepository: conversations,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('user-search-field')),
+      'ana',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enviar solicitud'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('send-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(conversations.requested, ['u1']);
+    expect(find.text('Perfil público'), findsNothing);
+    expect(find.byKey(const ValueKey('message-composer')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('message-composer')),
+      'Hola Ana',
+    );
+    await tester.tap(find.byKey(const ValueKey('send-message-button')));
+    await tester.pumpAndSettle();
+    expect(conversations.sent, [('c_new', 'Hola Ana')]);
+  });
+
+  testWidgets('Muestra el error si la solicitud no se puede enviar', (
+    tester,
+  ) async {
+    final directory = FakeUserDirectoryRepository(_anaUsers(1));
+    final conversations = _RequestConversationRepository()
+      ..error = const ValidationError(
+        message: 'No puedes enviarte una solicitud a ti mismo.',
+      );
+    await _openConversations(
+      tester,
+      directory,
+      conversationRepository: conversations,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('user-search-field')),
+      'ana',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('send-request-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Perfil público'), findsOneWidget);
+    expect(
+      find.text('No puedes enviarte una solicitud a ti mismo.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('Muestra el estado vacío cuando no hay coincidencias', (
     tester,

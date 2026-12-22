@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,12 +26,82 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   int _refresh = 0;
   bool _sendingMessage = false;
   String? _sendError;
+  ConversationUnsubscribe? _unsubscribeConversations;
+  ConversationUnsubscribe? _unsubscribeMessages;
+  int _messageWatchToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_watchConversations());
+  }
 
   @override
   void dispose() {
+    _messageWatchToken++;
+    final unsubscribeMessages = _unsubscribeMessages;
+    _unsubscribeMessages = null;
+    if (unsubscribeMessages != null) {
+      unawaited(unsubscribeMessages());
+    }
+    final unsubscribeConversations = _unsubscribeConversations;
+    _unsubscribeConversations = null;
+    if (unsubscribeConversations != null) {
+      unawaited(unsubscribeConversations());
+    }
     _searchController.dispose();
     _messageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _watchConversations() async {
+    try {
+      final unsubscribe = await ref
+          .read(conversationRepositoryProvider)
+          .subscribeConversations(_onRealtimeConversationChange);
+      if (!mounted) {
+        await unsubscribe();
+        return;
+      }
+      _unsubscribeConversations = unsubscribe;
+    } catch (_) {
+      // La actualización manual sigue disponible si realtime no conecta.
+    }
+  }
+
+  void _onRealtimeConversationChange() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _refresh++);
+  }
+
+  Future<void> _watchMessages(String conversationId) async {
+    final token = ++_messageWatchToken;
+    final previous = _unsubscribeMessages;
+    _unsubscribeMessages = null;
+    if (previous != null) {
+      unawaited(previous());
+    }
+    try {
+      final unsubscribe = await ref
+          .read(conversationRepositoryProvider)
+          .subscribeMessages(conversationId, (message) {
+            if (!mounted ||
+                token != _messageWatchToken ||
+                _selected != conversationId) {
+              return;
+            }
+            setState(() => _refresh++);
+          });
+      if (!mounted || token != _messageWatchToken) {
+        await unsubscribe();
+        return;
+      }
+      _unsubscribeMessages = unsubscribe;
+    } catch (_) {
+      // El historial sigue actualizándose con el botón de actualizar.
+    }
   }
 
   void _clearSearch() {
@@ -43,6 +115,13 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
       _selectedTitle = conversation.title;
       _sendError = null;
     });
+    unawaited(_watchMessages(conversation.id));
+  }
+
+  void _handleConversationStarted(ConversationRecord conversation) {
+    _clearSearch();
+    setState(() => _refresh++);
+    _selectConversation(conversation);
   }
 
   Future<void> _sendMessage(String conversationId) async {
@@ -162,7 +241,9 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             const Divider(height: 1),
             Expanded(
               child: searching
-                  ? const UserSearchPanel()
+                  ? UserSearchPanel(
+                      onConversationStarted: _handleConversationStarted,
+                    )
                   : LayoutBuilder(
                       builder: (context, constraints) {
                         final wide = constraints.maxWidth >= 760;

@@ -1,5 +1,16 @@
 # Progreso de Seraph Conn3ct
 
+## Solicitudes de contacto y chat en tiempo real (21/12/2026)
+
+- En el perfil público de la búsqueda de usuarios se añadió el botón **Enviar solicitud**. Al pulsarlo se llama a `POST /api/seraph/contacts/request`, que crea de forma idempotente el contacto y la conversación directa con la otra persona (o devuelve la existente) y la aplicación abre el chat inmediatamente.
+- La ruta valida la sesión, rechaza autosolicitudes (`400`), perfiles inexistentes o no visibles (`404`) y exige que el usuario destino sea visible. La búsqueda de conversación existente comprueba ambos participantes en código porque PocketBase no evalúa dos condiciones `?=` sobre la misma relación múltiple en un solo filtro.
+- La pantalla **Conversaciones** se suscribe en tiempo real a `conversations` y a los mensajes de la conversación seleccionada mediante el SDK de PocketBase. Los mensajes y conversaciones nuevas aparecen sin pulsar **Actualizar**; las reglas de lista de ambas colecciones impiden recibir eventos de conversaciones ajenas. El botón **Actualizar** se conserva como respaldo.
+- Se añadieron pruebas de interfaz para el botón **Enviar solicitud**, la apertura del chat, el error de solicitud, la llegada de mensajes y conversaciones en tiempo real, y pruebas del repositorio para la nueva ruta HTTP. `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze` y `flutter test` pasaron sin incidencias con 60 pruebas aprobadas; el paquete `backend/` mantuvo sus 4 pruebas aprobadas.
+- Verificación contra un PocketBase 0.43.3 temporal: la solicitud crea contacto y conversación únicos, es idempotente, la otra persona recibe el evento `create` de la conversación en tiempo real, ambos ven el perfil público del otro, los mensajes llegan en tiempo real, una autosolicitud responde `400`, un perfil inexistente `404`, una petición anónima `401` y un envío de mensaje de un usuario ajeno `403`.
+- Reacciones a mensajes y mensajes fijados: **no existen** en la aplicación. No hay campos en `messages`, rutas, lógica ni controles de interfaz para ellos, y `Arquitectura/PROJECT_SPEC.md` §4 los clasifica como funciones fuera del MVP inicial; no se implementaron.
+- Los hooks actualizados se copiaron al PocketBase local de `~\OneDrive\Desktop\PocketBase`, con respaldo previo de los hooks en `seraph_hooks_backup_20261221_145155`.
+- Se recompiló la versión Windows Release y se reemplazó `build/distribution/SeraphConn3ct-v2/` por el ejecutable actualizado (`seraph_conn3ct.exe`, `2.0.0+3`), que incluye el botón **Enviar solicitud** y el chat en tiempo real.
+
 ## Versión 2.0.0
 
 - Versión de la aplicación actualizada a `2.0.0+3` en `pubspec.yaml`.
@@ -96,16 +107,17 @@ La comprobación de salud inicial verificó la comunicación básica con el serv
 
 ## Pendientes y limitaciones
 
-- La creación de cuentas, el inicio y cierre de sesión, la restauración de sesión, la búsqueda de perfiles públicos, la emisión y el canje de invitaciones personales, el envío de mensajes y la vinculación de contactos al registrarse con código ya están conectados a PocketBase. La entrega automática de invitaciones, la gestión visual de contactos, la sincronización en tiempo real y el despliegue productivo siguen pendientes.
-- La cabecera de conversaciones permite buscar usuarios por identificador público y abrir **Configuración** para generar y copiar una invitación de 9 dígitos válida 24 horas. La invitación no se envía por correo desde la aplicación. El registro con código vincula automáticamente al invitador mediante un contacto y una conversación directa; la gestión visual de contactos sigue pendiente.
+- La creación de cuentas, el inicio y cierre de sesión, la restauración de sesión, la búsqueda de perfiles públicos, la emisión y el canje de invitaciones personales, las solicitudes de contacto, el envío de mensajes, la vinculación de contactos al registrarse con código y la recepción en tiempo real de conversaciones y mensajes ya están conectados a PocketBase. La entrega automática de invitaciones, la gestión visual de contactos y el despliegue productivo siguen pendientes.
+- La cabecera de conversaciones permite buscar usuarios por identificador público y abrir **Configuración** para generar y copiar una invitación de 9 dígitos válida 24 horas. La invitación no se envía por correo desde la aplicación. El perfil público encontrado permite pulsar **Enviar solicitud** para crear el contacto y la conversación directa; el registro con código vincula automáticamente al invitador mediante un contacto y una conversación directa. La gestión visual de contactos (listarlos o eliminarlos) sigue pendiente.
 - La compilación Windows está verificada. Android sigue pendiente de verificación nativa.
 - El paquete `backend/` no inicia un servidor por sí solo; los hooks y la migración deben copiarse a PocketBase. La lectura paginada de conversaciones y mensajes ya está disponible en Flutter.
-- No están implementados la entrega automática de invitaciones, la gestión visual de contactos, la sincronización en tiempo real ni el despliegue productivo. Queda una cuenta local de verificación (`verif_111450`) en el PocketBase local.
+- No están implementados la entrega automática de invitaciones, la gestión visual de contactos ni el despliegue productivo. Las reacciones a mensajes y los mensajes fijados siguen fuera del MVP según `Arquitectura/PROJECT_SPEC.md` §4 y no existen en el código. Queda una cuenta local de verificación (`verif_111450`) en el PocketBase local.
 
 ## Decisiones técnicas
 
 - El registro es abierto a cualquier persona sin invitación. Además, en **Crear cuenta** se puede pulsar **Tengo un código** para introducir una invitación personal: el servidor la consume de forma atómica, crea la cuenta y la vincula con quien invitó mediante un contacto y una conversación directa.
 - Las invitaciones personales se emiten en el servidor y se comparten manualmente mediante el portapapeles. El cliente nunca lee ni escribe la colección `invitations`; solo usa `POST /api/seraph/invitations/create` con su sesión y envía el código en `POST /api/seraph/register`. El código de 9 dígitos es de un solo uso y válido 24 horas.
+- Las conversaciones y los mensajes nuevos se reciben con las suscripciones en tiempo real del SDK de PocketBase, respetando las reglas de lista de `conversations` y `messages`. La búsqueda de una conversación directa existente entre dos usuarios se hace filtrando por un participante y comprobando el segundo en código, porque PocketBase no combina dos condiciones `?=` sobre la misma relación múltiple.
 
 - Se utiliza `material_ui` conforme a la indicación del analizador de la versión instalada de Flutter.
 - Se conserva `pb_schema.json` sin modificaciones.

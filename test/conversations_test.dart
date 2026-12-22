@@ -37,23 +37,56 @@ class FakeConversations implements ConversationRepository {
     sent.add((conversationId, content));
     return MessageRecord('m_sent', 'u1', content);
   }
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    return ConversationRecord('c_new', null, peerId: userId);
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  ) async {
+    return () async {};
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  ) async {
+    return () async {};
+  }
 }
 
 class _NamedConversationRepository implements ConversationRepository {
   final sent = <(String, String)>[];
   final _messages = <MessageRecord>[];
+  final _conversations = <ConversationRecord>[
+    const ConversationRecord(
+      'c1',
+      null,
+      peerId: 'u1',
+      peerPublicId: 'ana',
+      peerName: 'Ana Invitadora',
+    ),
+  ];
+  void Function(MessageRecord message)? onMessage;
+  void Function()? onConversationsChanged;
+
+  void emitIncomingMessage(MessageRecord message) {
+    _messages.add(message);
+    onMessage?.call(message);
+  }
+
+  void addConversation(ConversationRecord conversation) {
+    _conversations.add(conversation);
+    onConversationsChanged?.call();
+  }
 
   @override
   Future<RecordsPage<ConversationRecord>> conversations(int page) async {
-    return const RecordsPage([
-      ConversationRecord(
-        'c1',
-        null,
-        peerId: 'u1',
-        peerPublicId: 'ana',
-        peerName: 'Ana Invitadora',
-      ),
-    ], hasMore: false);
+    return RecordsPage(List.of(_conversations), hasMore: false);
   }
 
   @override
@@ -73,6 +106,32 @@ class _NamedConversationRepository implements ConversationRepository {
     final message = MessageRecord('m${_messages.length + 1}', 'u1', content);
     _messages.add(message);
     return message;
+  }
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    return ConversationRecord('c_requested', null, peerId: userId);
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  ) async {
+    this.onMessage = onMessage;
+    return () async {
+      this.onMessage = null;
+    };
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  ) async {
+    onConversationsChanged = onChanged;
+    return () async {
+      onConversationsChanged = null;
+    };
   }
 }
 
@@ -150,6 +209,49 @@ void main() {
 
     expect(repository.sent, [('c1', 'Hola, gracias por invitarme')]);
     expect(find.text('Hola, gracias por invitarme'), findsOneWidget);
+  });
+
+  testWidgets('Muestra mensajes y conversaciones nuevas en tiempo real', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _NamedConversationRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const SeraphApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir conversaciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana Invitadora'));
+    await tester.pumpAndSettle();
+
+    expect(repository.onMessage, isNotNull);
+    expect(repository.onConversationsChanged, isNotNull);
+    repository.emitIncomingMessage(
+      const MessageRecord('m_live', 'u1', 'Mensaje en vivo'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mensaje en vivo'), findsOneWidget);
+
+    repository.addConversation(
+      const ConversationRecord(
+        'c2',
+        null,
+        peerId: 'u2',
+        peerPublicId: 'luis',
+        peerName: 'Luis Nuevo',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Luis Nuevo'), findsOneWidget);
   });
 
   testWidgets('Permite reintentar cuando falla la carga', (tester) async {

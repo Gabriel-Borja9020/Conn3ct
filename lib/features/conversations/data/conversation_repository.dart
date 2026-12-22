@@ -78,10 +78,27 @@ class RecordsPage<T> {
   final bool hasMore;
 }
 
+/// Cancela una suscripción en tiempo real.
+typedef ConversationUnsubscribe = Future<void> Function();
+
 abstract interface class ConversationRepository {
   Future<RecordsPage<ConversationRecord>> conversations(int page);
   Future<RecordsPage<MessageRecord>> messages(String conversationId, int page);
   Future<MessageRecord> sendMessage(String conversationId, String content);
+
+  /// Crea (o recupera) el contacto y la conversación directa con [userId].
+  Future<ConversationRecord> requestConversation(String userId);
+
+  /// Recibe los mensajes nuevos de [conversationId] en tiempo real.
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  );
+
+  /// Recibe cambios en las conversaciones del usuario en tiempo real.
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  );
 }
 
 class PocketBaseConversationRepository implements ConversationRepository {
@@ -155,6 +172,84 @@ class PocketBaseConversationRepository implements ConversationRepository {
         throw const UnexpectedError();
       }
       return message;
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    try {
+      final response = await _client.send<Map<String, dynamic>>(
+        '/api/seraph/contacts/request',
+        method: 'POST',
+        body: {'user_id': userId},
+      );
+      final conversationId = _string(response['conversation_id']);
+      if (conversationId.isEmpty) {
+        throw const UnexpectedError();
+      }
+      final rawPeer = response['peer'];
+      final peer = rawPeer is Map<String, dynamic> ? rawPeer : null;
+      return ConversationRecord(
+        conversationId,
+        null,
+        peerId: _string(peer?['id']),
+        peerPublicId: _string(peer?['public_id']),
+        peerName: _string(peer?['display_name']),
+      );
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  ) async {
+    try {
+      return await _client.collection('messages').subscribe(
+        '*',
+        (event) {
+          if (event.action != 'create') {
+            return;
+          }
+          final record = event.record;
+          if (record == null) {
+            return;
+          }
+          if (record.getStringValue('conversation') != conversationId) {
+            return;
+          }
+          onMessage(MessageRecord.fromRecord(record));
+        },
+        filter: _client.filter('conversation = {:id}', {'id': conversationId}),
+      );
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  ) async {
+    try {
+      return await _client.collection('conversations').subscribe('*', (event) {
+        final record = event.record;
+        if (record == null) {
+          return;
+        }
+        final currentUserId = _client.authStore.record?.id ?? '';
+        if (currentUserId.isNotEmpty) {
+          final participants = record.getListValue<String>('participants');
+          if (!participants.contains(currentUserId)) {
+            return;
+          }
+        }
+        onChanged();
+      });
     } catch (error) {
       throw mapPocketBaseError(error);
     }

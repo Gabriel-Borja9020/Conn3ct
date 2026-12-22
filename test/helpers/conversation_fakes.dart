@@ -24,4 +24,24 @@ class EmptyConversationRepository implements ConversationRepository {
   ) async {
     return MessageRecord('m_sent', 'user_a', content);
   }
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    return ConversationRecord('c_requested', null, peerId: userId);
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  ) async {
+    return () async {};
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  ) async {
+    return () async {};
+  }
 }
