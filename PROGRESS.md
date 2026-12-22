@@ -11,6 +11,8 @@ Etiqueta `v5`, versión `5.1.0+5` (`5.0.0` ya estaba publicada). El detalle téc
 - **Presencia:** nueva colección `presence`, con estados conectado, inactivo y desconectado y última actividad.
 - **Foto de perfil:** `users.avatar` estaba limitado a 10 bytes; ahora admite 5 MB.
 - **Pruebas:** 88 de Flutter; 30 comprobaciones del servidor y una prueba de dos dispositivos con cortes de red, estas dos últimas contra una copia temporal de PocketBase.
+- **Servidor real:** actualizado con respaldo verificado (`seraph_backup_20261221_212434`), migración aplicada y datos intactos.
+- **Artefactos:** en `build/distribution/SeraphConn3ct-v5/` (fuera de git). Windows se ejecutó contra el servidor real; el APK tiene firma y alineación válidas.
 - **Sin verificar:** Android en un dispositivo real.
 
 ## Reacciones y mensajes fijados (21/12/2026)

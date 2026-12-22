@@ -191,7 +191,7 @@ flutter build windows --release --dart-define=POCKETBASE_URL=http://IP_DE_LA_LAP
 flutter build apk --release --dart-define=POCKETBASE_URL=http://IP_DE_LA_LAPTOP:8090
 ```
 
-- Windows: distribuye completa la carpeta `build/windows/x64/runner/Release/`.
+- Windows: distribuye completa la carpeta `build/windows/x64/runner/Release/`. Para equipos sin el entorno de Visual C++, añade `msvcp140.dll`, `vcruntime140.dll` y `vcruntime140_1.dll` desde `VC/Redist/MSVC` de las Build Tools.
 - Android: `build/app/outputs/flutter-apk/app-release.apk`. Está firmado con la clave de depuración, válida para instalarlo a mano. Un APK compilado en otro equipo no actualizará al anterior; para publicarlo hace falta una clave propia.
 
 ## 10. Ejecución y mantenimiento
