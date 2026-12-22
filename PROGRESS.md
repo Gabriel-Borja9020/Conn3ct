@@ -1,5 +1,12 @@
 # Progreso de Seraph Conn3ct
 
+## Chat limpio, emojis compatibles y perfil propio (21/12/2026)
+
+- Se eliminaron las etiquetas internas **Mensajes en orden cronológico** y **Remitente \<id\>** de la vista de conversaciones; las burbujas muestran únicamente el contenido del mensaje.
+- El compositor del chat real incorpora el botón **Añadir emoji** y reutiliza el panel del chat de muestra. El catálogo se filtra por `addedIn <= 12.0` para usar glifos disponibles en Segoe UI Emoji (Windows 10/11) y Noto Color Emoji (Android 10+): 1720 emojis compatibles. Se amplió la búsqueda con términos frecuentes en español, se conservan categorías, recientes y variantes de tono de piel, y el emoji se inserta en la posición del cursor.
+- **Configuración** muestra ahora **Mi perfil** con nombre visible, identificador público, correo y biografía, y permite editarlos con **Editar perfil**. Se añadió `AuthRepository.updateProfile` y su implementación en `PocketBaseAuthRepository` mediante `PATCH /api/collections/users/records/{id}` enviando solo `display_name` y `bio`; la sesión persistida y el estado de `AuthController` se actualizan al guardar. La validación de interfaz y los errores del servidor se muestran en español.
+- Se añadieron pruebas del catálogo compatible, del selector de emojis en el chat real, del perfil propio (guardado y error del servidor) y del repositorio de autenticación. `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze` y `flutter test` pasaron sin incidencias.
+
 ## Solicitudes de contacto y chat en tiempo real (21/12/2026)
 
 - En el perfil público de la búsqueda de usuarios se añadió el botón **Enviar solicitud**. Al pulsarlo se llama a `POST /api/seraph/contacts/request`, que crea de forma idempotente el contacto y la conversación directa con la otra persona (o devuelve la existente) y la aplicación abre el chat inmediatamente.

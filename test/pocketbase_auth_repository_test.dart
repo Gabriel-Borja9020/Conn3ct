@@ -375,6 +375,59 @@ void main() {
       );
     });
 
+    test(
+      'updateProfile actualiza solo nombre y biografía y refresca sesión',
+      () async {
+        final initial = jsonEncode({
+          'token': validToken,
+          'model': recordJson(),
+        });
+        Map<String, dynamic>? sentBody;
+        final ctx = createClient((request) async {
+          expect(request.method, 'PATCH');
+          expect(request.url.path, '/api/collections/users/records/user_a');
+          expect(request.headers['Authorization'], validToken);
+          sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+          return jsonResponse(
+            recordJson(displayName: 'Ana Editada', bio: 'Nueva biografía'),
+          );
+        }, initial: initial);
+        final repository = PocketBaseAuthRepository(ctx.client);
+
+        final user = await repository.updateProfile(
+          displayName: ' Ana Editada ',
+          bio: ' Nueva biografía ',
+        );
+
+        expect(sentBody, {
+          'display_name': 'Ana Editada',
+          'bio': 'Nueva biografía',
+        });
+        expect(user.displayName, 'Ana Editada');
+        expect(user.bio, 'Nueva biografía');
+        expect(
+          ctx.client.authStore.record?.get<String>('display_name'),
+          'Ana Editada',
+        );
+        expect(
+          ctx.client.authStore.record?.get<String>('bio'),
+          'Nueva biografía',
+        );
+      },
+    );
+
+    test('updateProfile sin sesión lanza SessionExpiredError', () async {
+      final ctx = createClient((request) async {
+        fail('No debe llamar al servidor sin sesión.');
+      });
+      final repository = PocketBaseAuthRepository(ctx.client);
+
+      await expectLater(
+        repository.updateProfile(displayName: 'Ana', bio: ''),
+        throwsA(isA<SessionExpiredError>()),
+      );
+    });
+
     test('logout limpia el almacén y la persistencia', () async {
       final initial = jsonEncode({'token': validToken, 'model': recordJson()});
       final ctx = createClient(

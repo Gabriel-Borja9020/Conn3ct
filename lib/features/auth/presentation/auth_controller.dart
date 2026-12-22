@@ -98,6 +98,20 @@ class AuthController extends Notifier<AuthSessionState> {
     state = AuthAuthenticated(user);
   }
 
+  Future<AuthUser> updateProfile({
+    required String displayName,
+    required String bio,
+  }) async {
+    final user = await ref
+        .read(authRepositoryProvider)
+        .updateProfile(displayName: displayName, bio: bio);
+    if (!ref.mounted) {
+      return user;
+    }
+    state = AuthAuthenticated(user);
+    return user;
+  }
+
   Future<void> logout() async {
     await ref.read(authRepositoryProvider).logout();
     if (!ref.mounted) {

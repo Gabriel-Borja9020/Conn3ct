@@ -25,6 +25,21 @@ const _icons = <Category, IconData>{
   Category.flags: Icons.flag_outlined,
 };
 
+// Emojis added up to Emoji 12.0 (Unicode 12). This keeps the catalog large
+// while using glyphs available in Segoe UI Emoji (Windows 10/11) and Noto
+// Color Emoji (Android 10+), avoiding missing-glyph boxes on both platforms.
+const _maxCompatibleEmojiVersion = 12.0;
+
+bool _isCompatibleEmoji(Emoji emoji) {
+  final version = double.tryParse(emoji.addedIn);
+  return version != null && version <= _maxCompatibleEmojiVersion;
+}
+
+/// Catálogo de emojis compatible con Windows y Android.
+final List<Emoji> compatibleEmojis = UnicodeEmojis.allEmojis
+    .where(_isCompatibleEmoji)
+    .toList(growable: false);
+
 // Términos frecuentes para buscar en español en el catálogo Unicode.
 const _translations = <String, String>{
   'sonrisa': 'smile',
@@ -35,17 +50,86 @@ const _translations = <String, String>{
   'risa': 'laugh',
   'llorar': 'cry',
   'fuego': 'fire',
+  'llama': 'fire',
   'perro': 'dog',
   'gato': 'cat',
   'cafe': 'coffee',
   'pizza': 'pizza',
   'mano': 'hand',
   'pulgar': 'thumbs',
+  'pulgar arriba': 'thumbs up',
+  'pulgar abajo': 'thumbs down',
   'fiesta': 'party',
   'beso': 'kiss',
+  'abrazo': 'hug',
+  'aplauso': 'clap',
+  'gracias': 'folded hands',
+  'rezo': 'folded hands',
+  'guino': 'wink',
+  'ojo': 'eye',
   'sol': 'sun',
   'luna': 'moon',
+  'nube': 'cloud',
+  'lluvia': 'rain',
+  'nieve': 'snow',
   'avion': 'airplane',
+  'coche': 'car',
+  'casa': 'house',
+  'arbol': 'tree',
+  'flor': 'flower',
+  'rosa': 'rose',
+  'regalo': 'gift',
+  'estrella': 'star',
+  'comida': 'food',
+  'hamburguesa': 'hamburger',
+  'cerveza': 'beer',
+  'vino': 'wine',
+  'tarta': 'cake',
+  'helado': 'ice cream',
+  'fruta': 'fruit',
+  'enfadado': 'angry',
+  'enojado': 'angry',
+  'sorpresa': 'surprised',
+  'pensativo': 'thinking',
+  'dormido': 'sleeping',
+  'enfermo': 'sick',
+  'bien': 'check mark',
+  'mal': 'cross mark',
+  'prohibido': 'prohibited',
+  'flecha': 'arrow',
+  'leon': 'lion',
+  'tigre': 'tiger',
+  'oso': 'bear',
+  'pajaro': 'bird',
+  'pez': 'fish',
+  'mariposa': 'butterfly',
+  'raton': 'mouse',
+  'puno': 'fist',
+  'saludo': 'waving hand',
+  'te': 'tea',
+  'tren': 'train',
+  'barco': 'ship',
+  'bici': 'bicycle',
+  'futbol': 'soccer',
+  'baloncesto': 'basketball',
+  'musica': 'musical note',
+  'nota': 'musical note',
+  'camara': 'camera',
+  'telefono': 'telephone',
+  'ordenador': 'computer',
+  'libro': 'book',
+  'lapiz': 'pencil',
+  'papel': 'paper',
+  'reloj': 'clock',
+  'dinero': 'money',
+  'cohete': 'rocket',
+  'corona': 'crown',
+  'anillo': 'ring',
+  'llave': 'key',
+  'bandera': 'flag',
+  'espana': 'flag spain',
+  'mexico': 'flag mexico',
+  'argentina': 'flag argentina',
 };
 
 String _normalize(String text) => text.toLowerCase().replaceAllMapped(
@@ -129,7 +213,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
       final terms = query
           .split(RegExp(r'\s+'))
           .map((term) => _translations[term] ?? term);
-      return UnicodeEmojis.allEmojis.where((emoji) {
+      return compatibleEmojis.where((emoji) {
         final words =
             '${emoji.name} ${emoji.shortNames.join(' ')} ${emoji.subcategory}'
                 .toLowerCase();
@@ -137,7 +221,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
       }).toList();
     }
     if (_category == null) return widget.recent;
-    return UnicodeEmojis.allEmojis
+    return compatibleEmojis
         .where((emoji) => emoji.category == _category)
         .toList();
   }
@@ -251,9 +335,13 @@ class _EmojiPanelState extends State<EmojiPanel> {
                   },
                 ),
         ),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('Mantén pulsado o haz clic derecho para ver variantes.'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Text(
+            '${compatibleEmojis.length} emojis compatibles con Windows y '
+            'Android. Mantén pulsado o haz clic derecho para ver variantes.',
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );

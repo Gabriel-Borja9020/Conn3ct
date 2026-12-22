@@ -24,6 +24,15 @@ abstract interface class AuthRepository {
     String? invitationCode,
   });
 
+  /// Actualiza el nombre visible y la biografía del perfil propio.
+  ///
+  /// El identificador público, el correo y los campos administrativos no se
+  /// modifican desde el cliente.
+  Future<AuthUser> updateProfile({
+    required String displayName,
+    required String bio,
+  });
+
   /// Cierra la sesión y limpia la persistencia local.
   Future<void> logout();
 }

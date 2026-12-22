@@ -4,17 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seraph_conn3ct/app/app.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
+import 'package:seraph_conn3ct/features/auth/data/auth_repository_provider.dart';
+import 'package:seraph_conn3ct/features/auth/domain/auth_user.dart';
 import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
 import 'package:seraph_conn3ct/features/invitations/data/invitation_repository_provider.dart';
 import 'package:seraph_conn3ct/features/invitations/domain/issued_invitation.dart';
 
+import 'helpers/auth_fakes.dart';
 import 'helpers/conversation_fakes.dart';
 import 'helpers/invitation_fakes.dart';
 
 Future<void> _openConversations(
   WidgetTester tester,
-  FakeInvitationRepository invitations,
-) async {
+  FakeInvitationRepository invitations, {
+  FakeAuthRepository? auth,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(900, 1100);
   addTearDown(tester.view.resetPhysicalSize);
@@ -26,6 +30,7 @@ Future<void> _openConversations(
           const EmptyConversationRepository(),
         ),
         invitationRepositoryProvider.overrideWithValue(invitations),
+        if (auth != null) authRepositoryProvider.overrideWithValue(auth),
       ],
       child: const SeraphApp(),
     ),
@@ -151,6 +156,83 @@ void main() {
     expect(repository.calls, 2);
     expect(find.text('No se pudo generar la invitación.'), findsNothing);
     expect(find.byKey(const ValueKey('invitation-code')), findsOneWidget);
+  });
+
+  testWidgets('Configuración muestra el perfil propio y permite editarlo', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository()
+      ..restoredUser = const AuthUser(
+        id: 'user_a',
+        email: 'a@example.com',
+        publicId: 'usuario_a',
+        displayName: 'Usuario A',
+        bio: 'Biografía inicial.',
+        discoverable: true,
+      );
+    await _openConversations(tester, FakeInvitationRepository(), auth: auth);
+
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mi perfil'), findsOneWidget);
+    expect(find.text('Usuario A'), findsOneWidget);
+    expect(find.text('@usuario_a'), findsOneWidget);
+    expect(find.text('a@example.com'), findsOneWidget);
+    expect(find.text('Biografía inicial.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-profile-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar perfil'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-display-name')),
+      'Ana Editada',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-bio')),
+      'Nueva biografía pública.',
+    );
+    await tester.tap(find.byKey(const ValueKey('save-profile-button')));
+    await tester.pumpAndSettle();
+
+    expect(auth.updatedDisplayName, 'Ana Editada');
+    expect(auth.updatedBio, 'Nueva biografía pública.');
+    expect(find.text('Editar perfil'), findsNothing);
+    expect(find.text('Perfil actualizado.'), findsOneWidget);
+    expect(find.text('Ana Editada'), findsOneWidget);
+    expect(find.text('Nueva biografía pública.'), findsOneWidget);
+  });
+
+  testWidgets('La edición del perfil muestra el error del servidor', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository()
+      ..restoredUser = const AuthUser(
+        id: 'user_a',
+        email: 'a@example.com',
+        publicId: 'usuario_a',
+        displayName: 'Usuario A',
+        bio: '',
+        discoverable: true,
+      )
+      ..updateProfileError = const ValidationError(
+        message: 'No se pudo actualizar el perfil.',
+      );
+    await _openConversations(tester, FakeInvitationRepository(), auth: auth);
+
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-profile-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-bio')),
+      'Biografía válida.',
+    );
+    await tester.tap(find.byKey(const ValueKey('save-profile-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo actualizar el perfil.'), findsOneWidget);
+    expect(find.text('Editar perfil'), findsOneWidget);
   });
 
   testWidgets('La sesión expirada se informa al generar la invitación', (

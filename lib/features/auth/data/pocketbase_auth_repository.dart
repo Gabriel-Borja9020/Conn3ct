@@ -108,6 +108,30 @@ class PocketBaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthUser> updateProfile({
+    required String displayName,
+    required String bio,
+  }) async {
+    final recordId = _client.authStore.record?.id ?? '';
+    if (recordId.isEmpty) {
+      throw const SessionExpiredError();
+    }
+    try {
+      final record = await _client
+          .collection('users')
+          .update(
+            recordId,
+            body: {'display_name': displayName.trim(), 'bio': bio.trim()},
+          );
+      // Mantiene sincronizada la sesión persistida con el perfil actualizado.
+      _client.authStore.save(_client.authStore.token, record);
+      return _mapRecord(record);
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
   Future<void> logout() async {
     _client.authStore.clear();
   }

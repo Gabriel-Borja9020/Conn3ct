@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unicode_emojis/unicode_emojis.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../design/seraph_design.dart';
+import '../../chat_demo/presentation/emoji_panel.dart';
 import '../../invitations/presentation/settings_dialog.dart';
 import '../../users/presentation/user_search_controller.dart';
 import '../../users/presentation/user_search_panel.dart';
@@ -26,6 +28,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   int _refresh = 0;
   bool _sendingMessage = false;
   String? _sendError;
+  List<Emoji> _recentEmoji = [];
   ConversationUnsubscribe? _unsubscribeConversations;
   ConversationUnsubscribe? _unsubscribeMessages;
   int _messageWatchToken = 0;
@@ -122,6 +125,35 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     _clearSearch();
     setState(() => _refresh++);
     _selectConversation(conversation);
+  }
+
+  void _insertEmoji(String emoji) {
+    final value = _messageController.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    _messageController.value = TextEditingValue(
+      text: value.text.replaceRange(start, end, emoji),
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+  }
+
+  void _openEmojiPanel() {
+    FocusScope.of(context).unfocus();
+    showEmojiPanel(
+      context,
+      recent: _recentEmoji,
+      onSelected: (emoji) {
+        if (!mounted) return;
+        setState(() {
+          _recentEmoji = [
+            emoji,
+            ..._recentEmoji.where((item) => item.emoji != emoji.emoji),
+          ].take(40).toList();
+        });
+        _insertEmoji(emoji.emoji);
+      },
+    );
   }
 
   Future<void> _sendMessage(String conversationId) async {
@@ -300,9 +332,6 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                                       _selectedTitle ??
                                           'Conversación $selected',
                                     ),
-                                    subtitle: const Text(
-                                      'Mensajes en orden cronológico',
-                                    ),
                                   ),
                                   const Divider(height: 1),
                                   Expanded(
@@ -328,20 +357,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                                             16,
                                           ),
                                         ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(item.content),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              'Remitente ${item.senderId}',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelSmall,
-                                            ),
-                                          ],
-                                        ),
+                                        child: Text(item.content),
                                       ),
                                     ),
                                   ),
@@ -374,6 +390,18 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                                     ),
                                     child: Row(
                                       children: [
+                                        IconButton(
+                                          key: const ValueKey(
+                                            'emoji-composer-button',
+                                          ),
+                                          tooltip: 'Añadir emoji',
+                                          onPressed: _sendingMessage
+                                              ? null
+                                              : _openEmojiPanel,
+                                          icon: const Icon(
+                                            Icons.emoji_emotions_outlined,
+                                          ),
+                                        ),
                                         Expanded(
                                           child: TextField(
                                             key: const ValueKey(

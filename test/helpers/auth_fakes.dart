@@ -26,6 +26,9 @@ class FakeAuthRepository implements AuthRepository {
   Object? loginError;
   Object? registerError;
   Object? restoreError;
+  Object? updateProfileError;
+  String? updatedDisplayName;
+  String? updatedBio;
 
   @override
   Future<AuthUser?> restoreSession() async {
@@ -75,6 +78,28 @@ class FakeAuthRepository implements AuthRepository {
       bio: '',
       discoverable: true,
     );
+  }
+
+  @override
+  Future<AuthUser> updateProfile({
+    required String displayName,
+    required String bio,
+  }) async {
+    updatedDisplayName = displayName;
+    updatedBio = bio;
+    final error = updateProfileError;
+    if (error != null) {
+      throw error;
+    }
+    user = AuthUser(
+      id: user.id,
+      email: user.email,
+      publicId: user.publicId,
+      displayName: displayName,
+      bio: bio,
+      discoverable: user.discoverable,
+    );
+    return user;
   }
 
   @override
