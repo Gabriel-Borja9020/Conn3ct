@@ -51,23 +51,76 @@ class ConversationRecord {
   }
 }
 
+Map<String, List<String>> _parseReactions(Object? raw) {
+  if (raw is! Map) {
+    return const {};
+  }
+  final result = <String, List<String>>{};
+  raw.forEach((key, value) {
+    if (key is! String || key.isEmpty || value is! List) {
+      return;
+    }
+    final users = value
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
+    if (users.isNotEmpty) {
+      result[key] = users;
+    }
+  });
+  return result;
+}
+
+DateTime? _parseDate(Object? value) {
+  final raw = _string(value);
+  return raw.isEmpty ? null : DateTime.tryParse(raw)?.toLocal();
+}
+
 class MessageRecord {
-  const MessageRecord(this.id, this.senderId, this.content);
+  const MessageRecord(
+    this.id,
+    this.senderId,
+    this.content, {
+    this.created,
+    this.pinned = false,
+    this.pinnedAt,
+    this.reactions = const {},
+  });
 
   final String id;
   final String senderId;
   final String content;
+  final DateTime? created;
+  final bool pinned;
+  final DateTime? pinnedAt;
+
+  /// Mapa emoji -> identificadores de usuarios que reaccionaron.
+  final Map<String, List<String>> reactions;
+
+  bool hasUserReaction(String emoji, String userId) {
+    return (reactions[emoji] ?? const <String>[]).contains(userId);
+  }
 
   factory MessageRecord.fromRecord(RecordModel record) => MessageRecord(
     record.id,
     record.get<String>('sender'),
     record.get<String>('content'),
+    created: _parseDate(record.get<String>('created')),
+    pinned: record.get<bool>('pinned', false),
+    pinnedAt: _parseDate(record.get<String>('pinned_at')),
+    reactions: _parseReactions(
+      record.get<Map<String, dynamic>>('reactions', const {}),
+    ),
   );
 
   factory MessageRecord.fromJson(Map<String, dynamic> json) => MessageRecord(
     _string(json['id']),
     _string(json['sender']),
     _string(json['content']),
+    created: _parseDate(json['created']),
+    pinned: json['pinned'] == true,
+    pinnedAt: _parseDate(json['pinned_at']),
+    reactions: _parseReactions(json['reactions']),
   );
 }
 
@@ -84,7 +137,14 @@ typedef ConversationUnsubscribe = Future<void> Function();
 abstract interface class ConversationRepository {
   Future<RecordsPage<ConversationRecord>> conversations(int page);
   Future<RecordsPage<MessageRecord>> messages(String conversationId, int page);
+  Future<RecordsPage<MessageRecord>> pinnedMessages(String conversationId);
   Future<MessageRecord> sendMessage(String conversationId, String content);
+
+  /// Alterna la reacción [emoji] del usuario actual en [messageId].
+  Future<void> toggleReaction(String messageId, String emoji);
+
+  /// Fija o deja de fijar [messageId] en su conversación.
+  Future<void> setPinned(String messageId, bool pinned);
 
   /// Crea (o recupera) el contacto y la conversación directa con [userId].
   Future<ConversationRecord> requestConversation(String userId);
@@ -145,11 +205,62 @@ class PocketBaseConversationRepository implements ConversationRepository {
               'id': conversationId,
             }),
             sort: '-created,-id',
-            fields: 'id,sender,content',
+            fields: 'id,sender,content,created,pinned,pinned_at,reactions',
           );
       return RecordsPage(
         result.items.map(MessageRecord.fromRecord).toList(),
         hasMore: result.page < result.totalPages,
+      );
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<RecordsPage<MessageRecord>> pinnedMessages(
+    String conversationId,
+  ) async {
+    try {
+      final result = await _client
+          .collection('messages')
+          .getList(
+            page: 1,
+            perPage: 50,
+            filter: _client.filter('conversation = {:id} && pinned = true', {
+              'id': conversationId,
+            }),
+            sort: '-pinned_at,-created,-id',
+            fields: 'id,sender,content,created,pinned,pinned_at,reactions',
+          );
+      return RecordsPage(
+        result.items.map(MessageRecord.fromRecord).toList(growable: false),
+        hasMore: result.page < result.totalPages,
+      );
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {
+    try {
+      await _client.send<Map<String, dynamic>>(
+        '/api/seraph/messages/${Uri.encodeComponent(messageId)}/reactions',
+        method: 'POST',
+        body: {'emoji': emoji},
+      );
+    } catch (error) {
+      throw mapPocketBaseError(error);
+    }
+  }
+
+  @override
+  Future<void> setPinned(String messageId, bool pinned) async {
+    try {
+      await _client.send<Map<String, dynamic>>(
+        '/api/seraph/messages/${Uri.encodeComponent(messageId)}/pin',
+        method: 'POST',
+        body: {'pinned': pinned},
       );
     } catch (error) {
       throw mapPocketBaseError(error);
@@ -212,7 +323,7 @@ class PocketBaseConversationRepository implements ConversationRepository {
       return await _client.collection('messages').subscribe(
         '*',
         (event) {
-          if (event.action != 'create') {
+          if (event.action != 'create' && event.action != 'update') {
             return;
           }
           final record = event.record;

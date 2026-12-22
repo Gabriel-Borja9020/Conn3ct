@@ -7,11 +7,21 @@ import 'package:unicode_emojis/unicode_emojis.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../design/seraph_design.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../chat_demo/presentation/emoji_panel.dart';
 import '../../invitations/presentation/settings_dialog.dart';
 import '../../users/presentation/user_search_controller.dart';
 import '../../users/presentation/user_search_panel.dart';
 import '../data/conversation_repository.dart';
+
+const _quickReactions = <(String, String)>[
+  ('👍', 'Me gusta'),
+  ('❤️', 'Me encanta'),
+  ('😂', 'Me divierte'),
+  ('😮', 'Me sorprende'),
+  ('😢', 'Me entristece'),
+  ('🙏', 'Gracias'),
+];
 
 class ConversationsPage extends ConsumerStatefulWidget {
   const ConversationsPage({super.key});
@@ -28,6 +38,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   int _refresh = 0;
   bool _sendingMessage = false;
   String? _sendError;
+  String? _actionError;
+  final Set<String> _busyMessages = {};
   List<Emoji> _recentEmoji = [];
   ConversationUnsubscribe? _unsubscribeConversations;
   ConversationUnsubscribe? _unsubscribeMessages;
@@ -117,6 +129,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
       _selected = conversation.id;
       _selectedTitle = conversation.title;
       _sendError = null;
+      _actionError = null;
     });
     unawaited(_watchMessages(conversation.id));
   }
@@ -199,10 +212,64 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     }
   }
 
+  Future<void> _runMessageAction(
+    String messageId,
+    Future<void> Function() action,
+  ) async {
+    if (_busyMessages.contains(messageId)) {
+      return;
+    }
+    setState(() {
+      _busyMessages.add(messageId);
+      _actionError = null;
+    });
+    try {
+      await action();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _refresh++);
+    } on AppError catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _actionError = error.userMessage);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _actionError = const UnexpectedError().userMessage);
+    } finally {
+      if (mounted) {
+        setState(() => _busyMessages.remove(messageId));
+      }
+    }
+  }
+
+  Future<void> _toggleReaction(MessageRecord message, String emoji) {
+    final repository = ref.read(conversationRepositoryProvider);
+    return _runMessageAction(
+      message.id,
+      () => repository.toggleReaction(message.id, emoji),
+    );
+  }
+
+  Future<void> _togglePinned(MessageRecord message) {
+    final repository = ref.read(conversationRepositoryProvider);
+    return _runMessageAction(
+      message.id,
+      () => repository.setPinned(message.id, !message.pinned),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final repository = ref.watch(conversationRepositoryProvider);
     final searchState = ref.watch(userSearchControllerProvider);
+    final authState = ref.watch(authControllerProvider);
+    final currentUserId = authState is AuthAuthenticated
+        ? authState.user.id
+        : '';
     final searching = searchState.phase != UserSearchPhase.idle;
     return Scaffold(
       appBar: AppBar(
@@ -334,6 +401,13 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                                     ),
                                   ),
                                   const Divider(height: 1),
+                                  _PinnedMessages(
+                                    repository: repository,
+                                    conversationId: selected,
+                                    refresh: _refresh,
+                                    busyMessages: _busyMessages,
+                                    onUnpin: _togglePinned,
+                                  ),
                                   Expanded(
                                     child: _PagedRecords<MessageRecord>(
                                       key: ValueKey(
@@ -342,25 +416,40 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                                       fetch: (page) =>
                                           repository.messages(selected, page),
                                       emptyText: 'No hay mensajes disponibles.',
-                                      itemBuilder: (context, item) => Container(
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 6,
-                                        ),
-                                        padding: const EdgeInsets.all(16),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          border: Border.all(
-                                            color: SeraphDesign.line,
+                                      itemBuilder: (context, item) =>
+                                          _MessageBubble(
+                                            message: item,
+                                            currentUserId: currentUserId,
+                                            busy: _busyMessages.contains(
+                                              item.id,
+                                            ),
+                                            onReact: (emoji) =>
+                                                _toggleReaction(item, emoji),
+                                            onTogglePin: () =>
+                                                _togglePinned(item),
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                        child: Text(item.content),
-                                      ),
                                     ),
                                   ),
+                                  if (_actionError != null)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        4,
+                                        16,
+                                        0,
+                                      ),
+                                      child: Text(
+                                        _actionError!,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                            ),
+                                      ),
+                                    ),
                                   if (_sendError != null)
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(
@@ -459,6 +548,275 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({
+    required this.message,
+    required this.currentUserId,
+    required this.busy,
+    required this.onReact,
+    required this.onTogglePin,
+  });
+
+  final MessageRecord message;
+  final String currentUserId;
+  final bool busy;
+  final ValueChanged<String> onReact;
+  final VoidCallback onTogglePin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mine = currentUserId.isNotEmpty && message.senderId == currentUserId;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 520),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: mine ? const Color(0xffd9f2ee) : Colors.white,
+          border: Border.all(color: SeraphDesign.line),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: mine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(message.content),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  key: ValueKey('message-menu-${message.id}'),
+                  tooltip: 'Opciones del mensaje',
+                  enabled: !busy,
+                  padding: EdgeInsets.zero,
+                  iconSize: 18,
+                  onSelected: (value) {
+                    if (value == 'pin') {
+                      onTogglePin();
+                    } else {
+                      onReact(value);
+                    }
+                  },
+                  icon: busy
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.more_horiz),
+                  itemBuilder: (context) => [
+                    for (final reaction in _quickReactions)
+                      PopupMenuItem<String>(
+                        value: reaction.$1,
+                        child: Row(
+                          children: [
+                            Text(
+                              reaction.$1,
+                              style: const TextStyle(fontSize: 18),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(reaction.$2),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuDivider(),
+                    PopupMenuItem<String>(
+                      value: 'pin',
+                      child: Row(
+                        children: [
+                          Icon(
+                            message.pinned
+                                ? Icons.push_pin_outlined
+                                : Icons.push_pin,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            message.pinned ? 'Dejar de fijar' : 'Fijar mensaje',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (message.pinned)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.push_pin,
+                      size: 14,
+                      color: SeraphDesign.ocean,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Fijado',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: SeraphDesign.ocean,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (message.reactions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, right: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in message.reactions.entries)
+                      if (entry.value.isNotEmpty)
+                        ActionChip(
+                          key: ValueKey('reaction-${message.id}-${entry.key}'),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          backgroundColor:
+                              message.hasUserReaction(entry.key, currentUserId)
+                              ? const Color(0xffc2ebe4)
+                              : SeraphDesign.paper,
+                          onPressed: busy ? null : () => onReact(entry.key),
+                          label: Text('${entry.key} ${entry.value.length}'),
+                        ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PinnedMessages extends StatefulWidget {
+  const _PinnedMessages({
+    required this.repository,
+    required this.conversationId,
+    required this.refresh,
+    required this.busyMessages,
+    required this.onUnpin,
+  });
+
+  final ConversationRepository repository;
+  final String conversationId;
+  final int refresh;
+  final Set<String> busyMessages;
+  final ValueChanged<MessageRecord> onUnpin;
+
+  @override
+  State<_PinnedMessages> createState() => _PinnedMessagesState();
+}
+
+class _PinnedMessagesState extends State<_PinnedMessages> {
+  late Future<RecordsPage<MessageRecord>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PinnedMessages oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversationId != widget.conversationId ||
+        oldWidget.refresh != widget.refresh) {
+      _load();
+    }
+  }
+
+  void _load() {
+    _future = widget.repository.pinnedMessages(widget.conversationId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<RecordsPage<MessageRecord>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final items = snapshot.data?.items ?? const <MessageRecord>[];
+        if (snapshot.connectionState != ConnectionState.done || items.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          key: const ValueKey('pinned-messages'),
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          decoration: BoxDecoration(
+            color: SeraphDesign.paper,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: SeraphDesign.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.push_pin,
+                    size: 16,
+                    color: SeraphDesign.ocean,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Mensajes fijados',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: SeraphDesign.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              for (final message in items)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          message.content,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('unpin-${message.id}'),
+                      tooltip: 'Dejar de fijar',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      onPressed: widget.busyMessages.contains(message.id)
+                          ? null
+                          : () => widget.onUnpin(message),
+                      icon: const Icon(Icons.push_pin_outlined),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

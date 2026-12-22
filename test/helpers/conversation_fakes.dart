@@ -18,12 +18,25 @@ class EmptyConversationRepository implements ConversationRepository {
   }
 
   @override
+  Future<RecordsPage<MessageRecord>> pinnedMessages(
+    String conversationId,
+  ) async {
+    return const RecordsPage<MessageRecord>([], hasMore: false);
+  }
+
+  @override
   Future<MessageRecord> sendMessage(
     String conversationId,
     String content,
   ) async {
     return MessageRecord('m_sent', 'user_a', content);
   }
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {}
+
+  @override
+  Future<void> setPinned(String messageId, bool pinned) async {}
 
   @override
   Future<ConversationRecord> requestConversation(String userId) async {

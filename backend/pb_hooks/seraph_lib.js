@@ -17,6 +17,8 @@ const INVITATION_CREATE_WINDOW_MS = 60 * 60 * 1000;
 const INVITATION_CREATE_MAX_ATTEMPTS = 10;
 const CONVERSATIONS_PER_PAGE = 20;
 const MESSAGE_MAX_LENGTH = 2000;
+const MESSAGE_MAX_REACTIONS = 8;
+const PINNED_MESSAGES_MAX = 20;
 
 function getInvitationPepper() {
   const pepper = $os.getenv("SERAPH_INVITATION_PEPPER");
@@ -80,6 +82,94 @@ function findDirectConversation(app, userA, userB) {
 
 function isValidInvitationCode(code) {
   return /^[0-9]{9}$/.test(code);
+}
+
+// Normalizes the JSON value stored in `messages.reactions`. The map shape is
+// { "<emoji>": ["<userId>", ...] }; invalid or empty entries are discarded so a
+// malformed value can never break the chat.
+// PocketBase returns JSON fields from record.get() as the raw UTF-8 bytes of
+// the stored JSON (a JS array of byte values). This decodes them into a plain
+// JS value before normalizing.
+function parseJsonField(raw) {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw;
+  }
+  let text = "";
+  if (typeof raw === "string") {
+    text = raw;
+  } else if (Array.isArray(raw)) {
+    let binary = "";
+    for (let i = 0; i < raw.length; i++) {
+      binary += String.fromCharCode(raw[i] & 0xff);
+    }
+    try {
+      text = decodeURIComponent(escape(binary));
+    } catch (err) {
+      text = binary;
+    }
+  }
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    return null;
+  }
+}
+
+function normalizeReactions(raw) {
+  const result = {};
+  const value = parseJsonField(raw);
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return result;
+  }
+  Object.keys(value).forEach((emoji) => {
+    const usersRaw = value[emoji];
+    if (!Array.isArray(usersRaw)) {
+      return;
+    }
+    const users = [];
+    usersRaw.forEach((userId) => {
+      const id = String(userId || "").trim();
+      if (id && users.indexOf(id) === -1) {
+        users.push(id);
+      }
+    });
+    if (users.length > 0) {
+      result[emoji] = users;
+    }
+  });
+  return result;
+}
+
+// Loads a message and verifies that the authenticated user belongs to its
+// conversation. Used by the reaction and pin routes.
+function findMessageForMember(app, messageId, userId) {
+  let message = null;
+  try {
+    message = app.findRecordById("messages", messageId);
+  } catch (err) {
+    throw new NotFoundError("El mensaje no está disponible.");
+  }
+
+  let conversation = null;
+  try {
+    conversation = app.findRecordById(
+      "conversations",
+      message.getString("conversation"),
+    );
+  } catch (err) {
+    throw new NotFoundError("El mensaje no está disponible.");
+  }
+
+  const participants = conversation.getStringSlice("participants");
+  if (participants.indexOf(userId) === -1) {
+    throw new ForbiddenError(
+      "No tienes permiso para modificar este mensaje.",
+    );
+  }
+  return message;
 }
 
 function generateInvitationCode() {
@@ -178,11 +268,15 @@ module.exports = {
   INVITATION_CREATE_MAX_ATTEMPTS,
   CONVERSATIONS_PER_PAGE,
   MESSAGE_MAX_LENGTH,
+  MESSAGE_MAX_REACTIONS,
+  PINNED_MESSAGES_MAX,
   getInvitationPepper,
   hashInvitationCode,
   pbDateAfter,
   normalizeInvitationCode,
   isValidInvitationCode,
+  normalizeReactions,
+  findMessageForMember,
   toPublicUser,
   findDirectConversation,
   generateInvitationCode,

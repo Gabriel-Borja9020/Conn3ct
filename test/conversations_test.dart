@@ -30,6 +30,19 @@ class FakeConversations implements ConversationRepository {
   }
 
   @override
+  Future<RecordsPage<MessageRecord>> pinnedMessages(
+    String conversationId,
+  ) async {
+    return const RecordsPage([], hasMore: false);
+  }
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {}
+
+  @override
+  Future<void> setPinned(String messageId, bool pinned) async {}
+
+  @override
   Future<MessageRecord> sendMessage(
     String conversationId,
     String content,
@@ -98,6 +111,19 @@ class _NamedConversationRepository implements ConversationRepository {
   }
 
   @override
+  Future<RecordsPage<MessageRecord>> pinnedMessages(
+    String conversationId,
+  ) async {
+    return const RecordsPage([], hasMore: false);
+  }
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {}
+
+  @override
+  Future<void> setPinned(String messageId, bool pinned) async {}
+
+  @override
   Future<MessageRecord> sendMessage(
     String conversationId,
     String content,
@@ -132,6 +158,91 @@ class _NamedConversationRepository implements ConversationRepository {
     return () async {
       onConversationsChanged = null;
     };
+  }
+}
+
+class _RichMessageRepository implements ConversationRepository {
+  final toggles = <(String, String)>[];
+  final pins = <(String, bool)>[];
+  final _messages = <MessageRecord>[
+    const MessageRecord(
+      'm1',
+      'u1',
+      'Mensaje con reacciones',
+      reactions: {
+        '👍': ['u2'],
+      },
+    ),
+    const MessageRecord('m2', 'u2', 'Mensaje fijado', pinned: true),
+  ];
+
+  @override
+  Future<RecordsPage<ConversationRecord>> conversations(int page) async {
+    return const RecordsPage([
+      ConversationRecord(
+        'c1',
+        null,
+        peerId: 'u1',
+        peerPublicId: 'ana',
+        peerName: 'Ana Invitadora',
+      ),
+    ], hasMore: false);
+  }
+
+  @override
+  Future<RecordsPage<MessageRecord>> messages(
+    String conversationId,
+    int page,
+  ) async {
+    return RecordsPage(List.of(_messages), hasMore: false);
+  }
+
+  @override
+  Future<RecordsPage<MessageRecord>> pinnedMessages(
+    String conversationId,
+  ) async {
+    return RecordsPage(
+      _messages.where((message) => message.pinned).toList(),
+      hasMore: false,
+    );
+  }
+
+  @override
+  Future<MessageRecord> sendMessage(
+    String conversationId,
+    String content,
+  ) async {
+    return MessageRecord('m_sent', 'u1', content);
+  }
+
+  @override
+  Future<ConversationRecord> requestConversation(String userId) async {
+    return ConversationRecord('c_new', null, peerId: userId);
+  }
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {
+    toggles.add((messageId, emoji));
+  }
+
+  @override
+  Future<void> setPinned(String messageId, bool pinned) async {
+    pins.add((messageId, pinned));
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeMessages(
+    String conversationId,
+    void Function(MessageRecord message) onMessage,
+  ) async {
+    return () async {};
+  }
+
+  @override
+  Future<ConversationUnsubscribe> subscribeConversations(
+    void Function() onChanged,
+  ) async {
+    return () async {};
   }
 }
 
@@ -252,6 +363,86 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Luis Nuevo'), findsOneWidget);
+  });
+
+  testWidgets('No muestra etiquetas internas y permite reaccionar y fijar', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _RichMessageRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const SeraphApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir conversaciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana Invitadora'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mensajes en orden cronológico'), findsNothing);
+    expect(find.textContaining('Remitente'), findsNothing);
+    expect(find.text('Mensaje con reacciones'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pinned-messages')), findsOneWidget);
+    expect(find.text('👍 1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('reaction-m1-👍')));
+    await tester.pumpAndSettle();
+    expect(repository.toggles, [('m1', '👍')]);
+
+    await tester.tap(find.byKey(const ValueKey('message-menu-m1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fijar mensaje'));
+    await tester.pumpAndSettle();
+    expect(repository.pins, [('m1', true)]);
+  });
+
+  testWidgets('El botón de emojis inserta un emoji en el chat real', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _NamedConversationRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const SeraphApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir conversaciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana Invitadora'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('emoji-composer-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Buscar emoji'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'pulgar');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('👍').first);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    final composer = tester.widget<TextField>(
+      find.byKey(const ValueKey('message-composer')),
+    );
+    expect(composer.controller?.text, '👍');
+    await tester.tap(find.byKey(const ValueKey('send-message-button')));
+    await tester.pumpAndSettle();
+    expect(repository.sent, [('c1', '👍')]);
   });
 
   testWidgets('Permite reintentar cuando falla la carga', (tester) async {

@@ -439,6 +439,8 @@ routerAdd(
       sender: e.auth.id,
       content: content,
       created: createdMessage.getString("created"),
+      pinned: false,
+      reactions: {},
     });
   },
   $apis.requireAuth("users"),
@@ -522,6 +524,123 @@ routerAdd(
       peer: lib.toPublicUser(target),
       created: created,
     });
+  },
+  $apis.requireAuth("users"),
+);
+
+// POST /api/seraph/messages/{id}/reactions (authenticated members only)
+// Toggles one emoji reaction for the authenticated user. The reaction map is
+// stored as { "<emoji>": ["<userId>", ...] } and updates are broadcast to the
+// conversation participants through the existing realtime subscription.
+routerAdd(
+  "POST",
+  "/api/seraph/messages/{id}/reactions",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    const messageId = String(e.request.pathValue("id") || "").trim();
+    const body = e.requestInfo().body || {};
+    const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "";
+
+    if (!messageId) {
+      throw new BadRequestError("El mensaje no es válido.");
+    }
+    if (
+      emoji.length < 1 ||
+      emoji.length > 32 ||
+      /[\s\u0000-\u001f\u007f]/.test(emoji)
+    ) {
+      throw new BadRequestError("La reacción no es válida.");
+    }
+
+    let result = null;
+    e.app.runInTransaction((txApp) => {
+      const message = lib.findMessageForMember(txApp, messageId, e.auth.id);
+      const reactions = lib.normalizeReactions(message.get("reactions"));
+      const users = Array.isArray(reactions[emoji])
+        ? reactions[emoji].slice()
+        : [];
+      const index = users.indexOf(e.auth.id);
+
+      if (index === -1) {
+        if (
+          !reactions[emoji] &&
+          Object.keys(reactions).length >= lib.MESSAGE_MAX_REACTIONS
+        ) {
+          throw new BadRequestError(
+            "El mensaje ya tiene demasiadas reacciones distintas.",
+          );
+        }
+        users.push(e.auth.id);
+      } else {
+        users.splice(index, 1);
+      }
+
+      if (users.length === 0) {
+        delete reactions[emoji];
+      } else {
+        reactions[emoji] = users;
+      }
+
+      message.set("reactions", reactions);
+      txApp.save(message);
+      result = { id: message.id, reactions: reactions };
+    });
+
+    return e.json(200, result);
+  },
+  $apis.requireAuth("users"),
+);
+
+// POST /api/seraph/messages/{id}/pin (authenticated members only)
+// Pins or unpins a message for the whole conversation. The number of pinned
+// messages per conversation is capped to keep the pinned summary useful.
+routerAdd(
+  "POST",
+  "/api/seraph/messages/{id}/pin",
+  (e) => {
+    const lib = require(`${__hooks}/seraph_lib.js`);
+    const messageId = String(e.request.pathValue("id") || "").trim();
+    const body = e.requestInfo().body || {};
+
+    if (!messageId) {
+      throw new BadRequestError("El mensaje no es válido.");
+    }
+    if (typeof body.pinned !== "boolean") {
+      throw new BadRequestError("El estado de fijado no es válido.");
+    }
+
+    let result = null;
+    e.app.runInTransaction((txApp) => {
+      const message = lib.findMessageForMember(txApp, messageId, e.auth.id);
+
+      if (body.pinned && !message.getBool("pinned")) {
+        const conversationId = message.getString("conversation");
+        const pinnedMessages = txApp.findRecordsByFilter(
+          "messages",
+          "conversation = {:conversation} && pinned = true",
+          "",
+          lib.PINNED_MESSAGES_MAX + 1,
+          0,
+          { conversation: conversationId },
+        );
+        if (pinnedMessages.length >= lib.PINNED_MESSAGES_MAX) {
+          throw new BadRequestError(
+            `Puedes fijar hasta ${lib.PINNED_MESSAGES_MAX} mensajes por conversación.`,
+          );
+        }
+      }
+
+      message.set("pinned", body.pinned);
+      message.set("pinned_at", body.pinned ? lib.pbDateAfter(0) : "");
+      txApp.save(message);
+      result = {
+        id: message.id,
+        pinned: message.getBool("pinned"),
+        pinned_at: message.getString("pinned_at"),
+      };
+    });
+
+    return e.json(200, result);
   },
   $apis.requireAuth("users"),
 );

@@ -146,6 +146,85 @@ void main() {
       );
     });
 
+    test(
+      'pinnedMessages filtra los mensajes fijados y lee reacciones',
+      () async {
+        final client = clientFor((request) async {
+          expect(request.method, 'GET');
+          expect(request.url.path, '/api/collections/messages/records');
+          expect(request.url.queryParameters['filter'], contains('pinned'));
+          return jsonResponse({
+            'page': 1,
+            'perPage': 50,
+            'totalItems': 1,
+            'totalPages': 1,
+            'items': [
+              {
+                'id': 'msg_pin',
+                'sender': 'user_a',
+                'content': 'Importante',
+                'created': '2026-12-21 12:00:00.000Z',
+                'pinned': true,
+                'pinned_at': '2026-12-21 12:05:00.000Z',
+                'reactions': {
+                  '👍': ['user_b'],
+                },
+              },
+            ],
+          });
+        });
+        final repository = PocketBaseConversationRepository(client);
+
+        final page = await repository.pinnedMessages('conv_1');
+
+        expect(page.items.single.id, 'msg_pin');
+        expect(page.items.single.pinned, isTrue);
+        expect(page.items.single.pinnedAt, isNotNull);
+        expect(page.items.single.reactions['👍'], ['user_b']);
+        expect(page.items.single.hasUserReaction('👍', 'user_b'), isTrue);
+        expect(page.items.single.hasUserReaction('👍', 'user_a'), isFalse);
+      },
+    );
+
+    test('toggleReaction llama a la ruta de reacciones', () async {
+      Map<String, dynamic>? sentBody;
+      final client = clientFor((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/seraph/messages/msg_1/reactions');
+        sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse({
+          'id': 'msg_1',
+          'reactions': {
+            '👍': ['user_a'],
+          },
+        });
+      });
+      final repository = PocketBaseConversationRepository(client);
+
+      await repository.toggleReaction('msg_1', '👍');
+
+      expect(sentBody, {'emoji': '👍'});
+    });
+
+    test('setPinned llama a la ruta de fijado', () async {
+      Map<String, dynamic>? sentBody;
+      final client = clientFor((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/seraph/messages/msg_1/pin');
+        sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return jsonResponse({
+          'id': 'msg_1',
+          'pinned': true,
+          'pinned_at': '2026-12-21 12:05:00.000Z',
+        });
+      });
+      final repository = PocketBaseConversationRepository(client);
+
+      await repository.setPinned('msg_1', true);
+
+      expect(sentBody, {'pinned': true});
+    });
+
     test('sendMessage traduce un error de permiso', () async {
       final client = clientFor((request) async {
         return jsonResponse({
