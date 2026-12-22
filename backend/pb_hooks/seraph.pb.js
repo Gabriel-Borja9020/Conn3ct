@@ -384,7 +384,9 @@ routerAdd(
 // POST /api/seraph/messages/send (authenticated members only)
 // Derives the sender from the authenticated session, verifies that the user
 // belongs to the conversation and updates the conversation activity
-// atomically with the new message.
+// atomically with the new message. The optional `id` is chosen by the client
+// and makes retries idempotent: resending the same id returns the stored
+// message instead of creating a duplicate.
 routerAdd(
   "POST",
   "/api/seraph/messages/send",
@@ -393,7 +395,11 @@ routerAdd(
     const body = e.requestInfo().body || {};
     const conversationId = String(body.conversation_id || "").trim();
     const content = typeof body.content === "string" ? body.content.trim() : "";
+    const messageId = String(body.id || "").trim();
 
+    if (messageId && !/^[a-z0-9]{15}$/.test(messageId)) {
+      throw new BadRequestError("El identificador del mensaje no es válido.");
+    }
     if (!conversationId) {
       throw new BadRequestError("La conversación no es válida.");
     }
@@ -419,8 +425,33 @@ routerAdd(
         );
       }
 
+      if (messageId) {
+        const existing = txApp.findRecordsByFilter(
+          "messages",
+          "id = {:id}",
+          "",
+          1,
+          0,
+          { id: messageId },
+        )[0];
+        if (existing) {
+          if (
+            existing.getString("sender") !== e.auth.id ||
+            existing.getString("conversation") !== conversationId ||
+            existing.getString("content") !== content
+          ) {
+            throw new BadRequestError("El identificador del mensaje no es válido.");
+          }
+          createdMessage = existing;
+          return;
+        }
+      }
+
       const collection = txApp.findCollectionByNameOrId("messages");
       const message = new Record(collection);
+      if (messageId) {
+        message.set("id", messageId);
+      }
       message.set("conversation", conversationId);
       message.set("sender", e.auth.id);
       message.set("content", content);
@@ -439,8 +470,9 @@ routerAdd(
       sender: e.auth.id,
       content: content,
       created: createdMessage.getString("created"),
-      pinned: false,
-      reactions: {},
+      pinned: createdMessage.getBool("pinned"),
+      pinned_at: createdMessage.getString("pinned_at"),
+      reactions: lib.normalizeReactions(createdMessage.get("reactions")),
     });
   },
   $apis.requireAuth("users"),

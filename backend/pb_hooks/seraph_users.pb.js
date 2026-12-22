@@ -5,7 +5,8 @@
 // Security contract (PROJECT_SPEC.md §3.3, API_RULES.md, SECURITY.md):
 // - Only authenticated `users` records may call these routes.
 // - Only users with `discoverable = true` are returned.
-// - Responses contain only public fields: id, public_id, display_name, bio.
+// - Responses contain only public fields: id, public_id, display_name, bio
+//   and avatar file name.
 //   Email, authentication fields, verification flags and administrative data
 //   are never included.
 // - Search is paginated server-side in pages of five records.

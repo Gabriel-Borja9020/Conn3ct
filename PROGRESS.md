@@ -1,5 +1,18 @@
 # Progreso de Seraph Conn3ct
 
+## Versión 5: mantenimiento, presencia y fotos (21/12/2026)
+
+Etiqueta `v5`, versión `5.1.0+5` (`5.0.0` ya estaba publicada). El detalle técnico está en `Arquitectura/DOCUMENTACION_TECNICA.md`.
+
+- **Fallo de conexión:** PocketBase no estaba en ejecución. Se cerró al reiniciar Windows y nada volvía a iniciarlo. Se añade `tool/start_pocketbase.ps1`, que puede registrarse al iniciar sesión y escucha en la red local.
+- **Servidor configurable:** cada dispositivo puede cambiar la dirección con el botón **Servidor** de la bienvenida.
+- **Arquitectura:** la página de conversaciones se separó en dominio, datos, controladores y widgets. Los errores y el acceso a PocketBase quedan fuera de la interfaz.
+- **Mensajes:** historial paginado por cursor, separadores por día, recuperación de lo perdido al reconectar y reintento de envío sin duplicados.
+- **Presencia:** nueva colección `presence`, con estados conectado, inactivo y desconectado y última actividad.
+- **Foto de perfil:** `users.avatar` estaba limitado a 10 bytes; ahora admite 5 MB.
+- **Pruebas:** 88 de Flutter; 30 comprobaciones del servidor y una prueba de dos dispositivos con cortes de red, estas dos últimas contra una copia temporal de PocketBase.
+- **Sin verificar:** Android en un dispositivo real.
+
 ## Reacciones y mensajes fijados (21/12/2026)
 
 - La migración `backend/pb_migrations/1797874200_add_message_reactions_and_pins.js` añade a `messages` los campos `reactions` (JSON), `pinned` (bool) y `pinned_at` (fecha), con reversión completa. `pb_schema.json` no se modificó.
@@ -144,6 +157,6 @@ La comprobación de salud inicial verificó la comunicación básica con el serv
 
 ## Próximos pasos
 
-1. Implementar el envío de mensajes, los contactos y la sincronización en tiempo real.
-2. Verificar la compilación y el almacenamiento seguro en Android de forma nativa.
+1. Mover `pb_data` fuera de OneDrive.
+2. Verificar la aplicación y el almacenamiento seguro en un dispositivo Android, y crear una clave de firma propia.
 3. Completar las pruebas de aceptación del resto de funciones antes de cerrar la etapa. No crear etiqueta de etapa mientras siga incompleta.

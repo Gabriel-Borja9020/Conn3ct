@@ -2,6 +2,8 @@
 
 Esta carpeta contiene la especificación funcional y técnica para desarrollar el MVP de **Seraph Conn3ct** con Flutter para Android y Windows, y PocketBase como backend.
 
+Para saber cómo funciona la versión actual, lee `DOCUMENTACION_TECNICA.md`. Los documentos siguientes son la especificación original.
+
 ## Orden de lectura
 
 1. `PROJECT_SPEC.md` — alcance y criterios generales.

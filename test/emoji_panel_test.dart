@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seraph_conn3ct/features/chat_demo/presentation/emoji_panel.dart';
+import 'package:seraph_conn3ct/features/conversations/presentation/widgets/emoji_panel.dart';
 import 'package:unicode_emojis/unicode_emojis.dart';
 
 void main() {

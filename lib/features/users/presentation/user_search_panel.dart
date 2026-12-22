@@ -2,8 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_error.dart';
-import '../../../design/seraph_design.dart';
-import '../../conversations/data/conversation_repository.dart';
+import '../../../core/widgets/user_avatar.dart';
+import '../../conversations/data/conversation_repository_provider.dart';
+import '../../conversations/domain/conversation_models.dart';
 import '../domain/public_user.dart';
 import 'user_search_controller.dart';
 
@@ -180,11 +181,7 @@ class _UserResultCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: ListTile(
         onTap: () => _openProfile(context),
-        leading: CircleAvatar(
-          backgroundColor: SeraphDesign.paper,
-          foregroundColor: SeraphDesign.ocean,
-          child: Text(user.initial),
-        ),
+        leading: UserAvatar(name: user.displayName, imageUrl: user.avatarUrl),
         title: Text(user.displayName),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,11 +268,10 @@ class _PublicProfileDialogState extends ConsumerState<_PublicProfileDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: SeraphDesign.paper,
-                foregroundColor: SeraphDesign.ocean,
-                child: Text(user.initial, style: theme.textTheme.headlineSmall),
+              UserAvatar(
+                name: user.displayName,
+                imageUrl: user.avatarUrl,
+                radius: 40,
               ),
               const SizedBox(height: 14),
               Text(

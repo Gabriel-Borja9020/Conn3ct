@@ -1,13 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seraph_conn3ct/app/app.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
-import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
 import 'package:seraph_conn3ct/features/users/data/user_directory_repository_provider.dart';
 import 'package:seraph_conn3ct/features/users/domain/public_user.dart';
 import 'package:seraph_conn3ct/features/users/presentation/user_search_controller.dart';
 
+import 'helpers/app_harness.dart';
 import 'helpers/conversation_fakes.dart';
 import 'helpers/user_search_fakes.dart';
 
@@ -15,71 +13,16 @@ Future<void> _openConversations(
   WidgetTester tester,
   FakeUserDirectoryRepository directory, {
   Size size = const Size(900, 1100),
-  ConversationRepository conversationRepository =
-      const EmptyConversationRepository(),
-}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        conversationRepositoryProvider.overrideWithValue(
-          conversationRepository,
-        ),
-        userDirectoryRepositoryProvider.overrideWithValue(directory),
-        userSearchDebounceProvider.overrideWithValue(Duration.zero),
-      ],
-      child: const SeraphApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Abrir conversaciones'));
-  await tester.pumpAndSettle();
-}
-
-class _RequestConversationRepository extends EmptyConversationRepository {
-  final requested = <String>[];
-  final sent = <(String, String)>[];
-  final _messages = <MessageRecord>[];
-  Object? error;
-
-  @override
-  Future<ConversationRecord> requestConversation(String userId) async {
-    final failure = error;
-    if (failure != null) {
-      throw failure;
-    }
-    requested.add(userId);
-    return const ConversationRecord(
-      'c_new',
-      null,
-      peerId: 'u1',
-      peerPublicId: 'ana_1',
-      peerName: 'Ana 1',
-    );
-  }
-
-  @override
-  Future<RecordsPage<MessageRecord>> messages(
-    String conversationId,
-    int page,
-  ) async {
-    return RecordsPage(List.of(_messages), hasMore: false);
-  }
-
-  @override
-  Future<MessageRecord> sendMessage(
-    String conversationId,
-    String content,
-  ) async {
-    sent.add((conversationId, content));
-    final message = MessageRecord('m${_messages.length + 1}', 'me', content);
-    _messages.add(message);
-    return message;
-  }
-}
+  FakeConversationRepository? conversationRepository,
+}) => openConversations(
+  tester,
+  size: size,
+  conversations: conversationRepository,
+  overrides: [
+    userDirectoryRepositoryProvider.overrideWithValue(directory),
+    userSearchDebounceProvider.overrideWithValue(Duration.zero),
+  ],
+);
 
 List<PublicUser> _anaUsers(int count) {
   return [
@@ -166,7 +109,7 @@ void main() {
     tester,
   ) async {
     final directory = FakeUserDirectoryRepository(_anaUsers(1));
-    final conversations = _RequestConversationRepository();
+    final conversations = FakeConversationRepository();
     await _openConversations(
       tester,
       directory,
@@ -195,14 +138,15 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('send-message-button')));
     await tester.pumpAndSettle();
-    expect(conversations.sent, [('c_new', 'Hola Ana')]);
+    expect(conversations.sent.single.conversationId, 'c_requested');
+    expect(conversations.sent.single.content, 'Hola Ana');
   });
 
   testWidgets('Muestra el error si la solicitud no se puede enviar', (
     tester,
   ) async {
     final directory = FakeUserDirectoryRepository(_anaUsers(1));
-    final conversations = _RequestConversationRepository()
+    final conversations = FakeConversationRepository()
       ..error = const ValidationError(
         message: 'No puedes enviarte una solicitud a ti mismo.',
       );

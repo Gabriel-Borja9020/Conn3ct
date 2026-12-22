@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pocketbase/pocketbase.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
-import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
+import 'package:seraph_conn3ct/features/conversations/data/pocketbase_conversation_repository.dart';
 
 void main() {
   http.Response jsonResponse(Object body, {int status = 200}) {
@@ -45,6 +45,7 @@ void main() {
                   'public_id': 'ana_inv',
                   'display_name': 'Ana Invitadora',
                   'bio': '',
+                  'avatar': 'foto_1.png',
                 },
                 'last_message': {
                   'id': 'msg_1',
@@ -68,6 +69,11 @@ void main() {
         expect(page.items.single.title, 'Ana Invitadora');
         expect(page.items.single.peerPublicId, 'ana_inv');
         expect(page.items.single.lastMessage, 'Hola');
+        expect(
+          page.items.single.peerAvatarUrl,
+          'http://127.0.0.1:8090/api/files/users/user_a/foto_1.png'
+          '?thumb=200x200',
+        );
         expect(page.items.single.lastActivity, isNotNull);
       },
     );
@@ -90,9 +96,17 @@ void main() {
         });
         final repository = PocketBaseConversationRepository(client);
 
-        final message = await repository.sendMessage('conv_1', 'Hola Ana');
+        final message = await repository.sendMessage(
+          'conv_1',
+          'Hola Ana',
+          messageId: 'abcdefghij12345',
+        );
 
-        expect(sentBody, {'conversation_id': 'conv_1', 'content': 'Hola Ana'});
+        expect(sentBody, {
+          'id': 'abcdefghij12345',
+          'conversation_id': 'conv_1',
+          'content': 'Hola Ana',
+        });
         expect(message.id, 'msg_2');
         expect(message.senderId, 'user_b');
         expect(message.content, 'Hola Ana');
@@ -177,14 +191,44 @@ void main() {
 
         final page = await repository.pinnedMessages('conv_1');
 
-        expect(page.items.single.id, 'msg_pin');
-        expect(page.items.single.pinned, isTrue);
-        expect(page.items.single.pinnedAt, isNotNull);
-        expect(page.items.single.reactions['👍'], ['user_b']);
-        expect(page.items.single.hasUserReaction('👍', 'user_b'), isTrue);
-        expect(page.items.single.hasUserReaction('👍', 'user_a'), isFalse);
+        expect(page.single.id, 'msg_pin');
+        expect(page.single.pinned, isTrue);
+        expect(page.single.pinnedAt, isNotNull);
+        expect(page.single.reactions['👍'], ['user_b']);
+        expect(page.single.hasUserReaction('👍', 'user_b'), isTrue);
+        expect(page.single.hasUserReaction('👍', 'user_a'), isFalse);
       },
     );
+
+    test('messages pagina con cursor y devuelve orden cronológico', () async {
+      final filters = <String?>[];
+      final client = clientFor((request) async {
+        filters.add(request.url.queryParameters['filter']);
+        expect(request.url.queryParameters['sort'], '-created,-id');
+        expect(request.url.queryParameters['perPage'], '3');
+        return jsonResponse({
+          'items': [
+            for (final i in [3, 2, 1])
+              {
+                'id': 'm$i',
+                'sender': 'user_a',
+                'content': 'Texto $i',
+                'created': '2026-12-21 12:00:0$i.123Z',
+              },
+          ],
+        });
+      });
+      final repository = PocketBaseConversationRepository(client);
+
+      final page = await repository.messages('conv_1', limit: 2);
+      expect(page.items.map((item) => item.id), ['m2', 'm3']);
+      expect(page.hasMore, isTrue);
+
+      await repository.messages('conv_1', before: page.items.first, limit: 2);
+      expect(filters.first, 'conversation = "conv_1"');
+      expect(filters.last, contains('created < "2026-12-21 12:00:02.123Z"'));
+      expect(filters.last, contains('id < "m2"'));
+    });
 
     test('toggleReaction llama a la ruta de reacciones', () async {
       Map<String, dynamic>? sentBody;
@@ -236,7 +280,7 @@ void main() {
       final repository = PocketBaseConversationRepository(client);
 
       await expectLater(
-        repository.sendMessage('conv_1', 'Hola'),
+        repository.sendMessage('conv_1', 'Hola', messageId: 'abcdefghij12345'),
         throwsA(isA<ForbiddenError>()),
       );
     });

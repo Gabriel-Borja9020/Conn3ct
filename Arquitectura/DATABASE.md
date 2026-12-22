@@ -83,6 +83,12 @@ Notas de Etapa 3:
 - **Compatibilidad verificada**: 39/39 comprobaciones de integración en una instancia temporal nueva de PocketBase 0.43.3.
 - **Limitaciones**: sin avatar y sin búsqueda por nombre visible en esta etapa; las carencias de `conversations`, `conversation_members` y `messages` siguen pendientes de etapas posteriores.
 
+Notas de la versión 5:
+
+- `users.avatar` ya existía, pero con un límite de 10 bytes que impedía cualquier subida. Se reutiliza con 5 MB y miniatura de 200×200.
+- `presence` es la única colección nueva. No se reutilizó `users` porque sus reglas solo permiten leer el registro propio y abrirlas expondría el correo a los contactos.
+- El modelo vigente completo está en `DOCUMENTACION_TECNICA.md` §6.
+
 ## 6. Política de cambios
 
 Toda migración debe:

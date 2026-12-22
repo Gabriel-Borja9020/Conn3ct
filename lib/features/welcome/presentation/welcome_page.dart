@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/seraph_design.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../server/presentation/server_dialog.dart';
 
 class WelcomePage extends ConsumerWidget {
   const WelcomePage({super.key});
@@ -75,6 +76,15 @@ class WelcomePage extends ConsumerWidget {
                 TextButton(
                   onPressed: () => context.go('/conversaciones'),
                   child: const Text('Abrir conversaciones'),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('server-button'),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const ServerDialog(),
+                  ),
+                  icon: const Icon(Icons.dns_outlined, size: 18),
+                  label: const Text('Servidor'),
                 ),
               ],
             );

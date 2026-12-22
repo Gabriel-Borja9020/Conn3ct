@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unicode_emojis/unicode_emojis.dart';
 
 import '../domain/demo_conversations.dart';
-import 'emoji_panel.dart';
+import '../../conversations/presentation/widgets/emoji_panel.dart';
 
 class ChatDemoPage extends ConsumerStatefulWidget {
   const ChatDemoPage({super.key});

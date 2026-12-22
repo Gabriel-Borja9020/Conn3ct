@@ -9,21 +9,14 @@ class PublicUser {
     required this.publicId,
     required this.displayName,
     required this.bio,
+    this.avatarUrl = '',
   });
 
   final String id;
   final String publicId;
   final String displayName;
   final String bio;
-
-  /// Inicial visible para avatares textuales.
-  String get initial {
-    final trimmed = displayName.trim();
-    if (trimmed.isEmpty) {
-      return '?';
-    }
-    return String.fromCharCode(trimmed.runes.first).toUpperCase();
-  }
+  final String avatarUrl;
 
   @override
   bool operator ==(Object other) {
@@ -31,9 +24,10 @@ class PublicUser {
         other.id == id &&
         other.publicId == publicId &&
         other.displayName == displayName &&
-        other.bio == bio;
+        other.bio == bio &&
+        other.avatarUrl == avatarUrl;
   }
 
   @override
-  int get hashCode => Object.hash(id, publicId, displayName, bio);
+  int get hashCode => Object.hash(id, publicId, displayName, bio, avatarUrl);
 }

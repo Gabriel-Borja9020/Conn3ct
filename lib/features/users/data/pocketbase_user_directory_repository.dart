@@ -1,6 +1,7 @@
 import 'package:pocketbase/pocketbase.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/network/avatar_url.dart';
 import '../../../core/network/pocketbase_error_mapper.dart';
 import '../domain/public_user.dart';
 import '../domain/user_directory_repository.dart';
@@ -74,6 +75,7 @@ class PocketBaseUserDirectoryRepository implements UserDirectoryRepository {
       publicId: publicId,
       displayName: _string(json['display_name']),
       bio: _string(json['bio']),
+      avatarUrl: avatarUrl(_client, id, _string(json['avatar'])),
     );
   }
 

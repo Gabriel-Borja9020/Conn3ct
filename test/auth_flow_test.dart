@@ -5,10 +5,12 @@ import 'package:seraph_conn3ct/app/app.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
 import 'package:seraph_conn3ct/features/auth/data/auth_repository_provider.dart';
 import 'package:seraph_conn3ct/features/auth/domain/auth_user.dart';
-import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
+import 'package:seraph_conn3ct/features/conversations/data/conversation_repository_provider.dart';
+import 'package:seraph_conn3ct/features/presence/data/presence_repository_provider.dart';
 
 import 'helpers/auth_fakes.dart';
 import 'helpers/conversation_fakes.dart';
+import 'helpers/presence_fakes.dart';
 
 void main() {
   testWidgets('Iniciar sesión entra a la plataforma con credenciales válidas', (
@@ -19,8 +21,11 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(repository),
+          presenceRepositoryProvider.overrideWithValue(
+            FakePresenceRepository(),
+          ),
           conversationRepositoryProvider.overrideWithValue(
-            const EmptyConversationRepository(),
+            FakeConversationRepository(),
           ),
         ],
         child: const SeraphApp(),
@@ -51,7 +56,12 @@ void main() {
       ..loginError = const InvalidCredentialsError();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repository),
+          presenceRepositoryProvider.overrideWithValue(
+            FakePresenceRepository(),
+          ),
+        ],
         child: const SeraphApp(),
       ),
     );
@@ -85,7 +95,12 @@ void main() {
       );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repository),
+          presenceRepositoryProvider.overrideWithValue(
+            FakePresenceRepository(),
+          ),
+        ],
         child: const SeraphApp(),
       ),
     );

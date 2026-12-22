@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pocketbase/pocketbase.dart';
 
-import '../config/pocketbase_config.dart';
 import '../storage/session_store.dart';
+import 'server_address.dart';
+import 'timeout_client.dart';
 
-/// Dirección base configurable al compilar con --dart-define=POCKETBASE_URL=... .
+/// Dirección base del servidor en uso.
 final pocketBaseUrlProvider = Provider<String>((ref) {
-  return pocketBaseUrl;
+  return ref.watch(serverAddressProvider);
 });
 
 /// Sesión serializada leída del almacenamiento seguro antes de crear el
@@ -28,6 +29,7 @@ final pocketBaseProvider = Provider<PocketBase>((ref) {
   final client = PocketBase(
     ref.watch(pocketBaseUrlProvider),
     authStore: ref.watch(authStoreProvider),
+    httpClientFactory: TimeoutClient.new,
   );
   ref.onDispose(client.close);
   return client;

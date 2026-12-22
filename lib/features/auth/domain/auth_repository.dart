@@ -1,4 +1,5 @@
 import 'auth_user.dart';
+import 'avatar_image.dart';
 
 /// Contrato de autenticación y gestión de sesión.
 abstract interface class AuthRepository {
@@ -32,6 +33,9 @@ abstract interface class AuthRepository {
     required String displayName,
     required String bio,
   });
+
+  /// Sustituye la foto del perfil propio.
+  Future<AuthUser> updateAvatar(AvatarImage image);
 
   /// Cierra la sesión y limpia la persistencia local.
   Future<void> logout();

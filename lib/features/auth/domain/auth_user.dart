@@ -10,6 +10,7 @@ class AuthUser {
     required this.displayName,
     required this.bio,
     required this.discoverable,
+    this.avatarUrl = '',
   });
 
   final String id;
@@ -19,6 +20,9 @@ class AuthUser {
   final String bio;
   final bool discoverable;
 
+  /// Dirección de la foto de perfil; vacía si no hay.
+  final String avatarUrl;
+
   @override
   bool operator ==(Object other) {
     return other is AuthUser &&
@@ -27,10 +31,18 @@ class AuthUser {
         other.publicId == publicId &&
         other.displayName == displayName &&
         other.bio == bio &&
-        other.discoverable == discoverable;
+        other.discoverable == discoverable &&
+        other.avatarUrl == avatarUrl;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, email, publicId, displayName, bio, discoverable);
+  int get hashCode => Object.hash(
+    id,
+    email,
+    publicId,
+    displayName,
+    bio,
+    discoverable,
+    avatarUrl,
+  );
 }

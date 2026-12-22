@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/app_error.dart';
 import '../data/auth_repository_provider.dart';
 import '../domain/auth_user.dart';
+import '../domain/avatar_image.dart';
 
 /// Estado de sesión de la aplicación.
 sealed class AuthSessionState {
@@ -110,6 +111,22 @@ class AuthController extends Notifier<AuthSessionState> {
     }
     state = AuthAuthenticated(user);
     return user;
+  }
+
+  /// Sustituye la foto del perfil propio.
+  Future<void> updateAvatar(AvatarImage image) async {
+    final user = await ref.read(authRepositoryProvider).updateAvatar(image);
+    if (ref.mounted) {
+      state = AuthAuthenticated(user);
+    }
+  }
+
+  /// Cierra la sesión local cuando el servidor deja de aceptarla.
+  void expireSession() {
+    unawaited(ref.read(authRepositoryProvider).logout());
+    state = AuthUnauthenticated(
+      notice: const SessionExpiredError().userMessage,
+    );
   }
 
   Future<void> logout() async {

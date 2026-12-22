@@ -1,44 +1,24 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seraph_conn3ct/app/app.dart';
 import 'package:seraph_conn3ct/core/errors/app_error.dart';
-import 'package:seraph_conn3ct/features/auth/data/auth_repository_provider.dart';
 import 'package:seraph_conn3ct/features/auth/domain/auth_user.dart';
-import 'package:seraph_conn3ct/features/conversations/data/conversation_repository.dart';
 import 'package:seraph_conn3ct/features/invitations/data/invitation_repository_provider.dart';
 import 'package:seraph_conn3ct/features/invitations/domain/issued_invitation.dart';
 
+import 'helpers/app_harness.dart';
 import 'helpers/auth_fakes.dart';
-import 'helpers/conversation_fakes.dart';
 import 'helpers/invitation_fakes.dart';
 
 Future<void> _openConversations(
   WidgetTester tester,
   FakeInvitationRepository invitations, {
   FakeAuthRepository? auth,
-}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(900, 1100);
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        conversationRepositoryProvider.overrideWithValue(
-          const EmptyConversationRepository(),
-        ),
-        invitationRepositoryProvider.overrideWithValue(invitations),
-        if (auth != null) authRepositoryProvider.overrideWithValue(auth),
-      ],
-      child: const SeraphApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Abrir conversaciones'));
-  await tester.pumpAndSettle();
-}
+}) => openConversations(
+  tester,
+  auth: auth,
+  overrides: [invitationRepositoryProvider.overrideWithValue(invitations)],
+);
 
 void main() {
   testWidgets('Genera una invitación, muestra el código y lo copia', (

@@ -53,6 +53,7 @@ function toPublicUser(record) {
     public_id: record.getString("public_id"),
     display_name: record.getString("display_name"),
     bio: record.getString("bio"),
+    avatar: record.getString("avatar"),
   };
 }
 

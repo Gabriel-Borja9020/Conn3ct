@@ -1,6 +1,7 @@
 import 'package:seraph_conn3ct/core/storage/session_store.dart';
 import 'package:seraph_conn3ct/features/auth/domain/auth_repository.dart';
 import 'package:seraph_conn3ct/features/auth/domain/auth_user.dart';
+import 'package:seraph_conn3ct/features/auth/domain/avatar_image.dart';
 
 /// Repositorio de autenticación simulado para pruebas de interfaz y flujo.
 class FakeAuthRepository implements AuthRepository {
@@ -29,6 +30,8 @@ class FakeAuthRepository implements AuthRepository {
   Object? updateProfileError;
   String? updatedDisplayName;
   String? updatedBio;
+  Object? updateAvatarError;
+  AvatarImage? updatedAvatar;
 
   @override
   Future<AuthUser?> restoreSession() async {
@@ -98,6 +101,25 @@ class FakeAuthRepository implements AuthRepository {
       displayName: displayName,
       bio: bio,
       discoverable: user.discoverable,
+    );
+    return user;
+  }
+
+  @override
+  Future<AuthUser> updateAvatar(AvatarImage image) async {
+    final error = updateAvatarError;
+    if (error != null) {
+      throw error;
+    }
+    updatedAvatar = image;
+    user = AuthUser(
+      id: user.id,
+      email: user.email,
+      publicId: user.publicId,
+      displayName: user.displayName,
+      bio: user.bio,
+      discoverable: user.discoverable,
+      avatarUrl: 'http://127.0.0.1:8090/avatar.${image.extension}',
     );
     return user;
   }

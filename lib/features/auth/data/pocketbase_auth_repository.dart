@@ -1,9 +1,12 @@
+import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../../../core/errors/app_error.dart';
+import '../../../core/network/avatar_url.dart';
 import '../../../core/network/pocketbase_error_mapper.dart';
 import '../domain/auth_repository.dart';
 import '../domain/auth_user.dart';
+import '../domain/avatar_image.dart';
 
 /// Implementación de [AuthRepository] sobre la API de PocketBase.
 ///
@@ -111,6 +114,24 @@ class PocketBaseAuthRepository implements AuthRepository {
   Future<AuthUser> updateProfile({
     required String displayName,
     required String bio,
+  }) => _updateOwnRecord(
+    body: {'display_name': displayName.trim(), 'bio': bio.trim()},
+  );
+
+  @override
+  Future<AuthUser> updateAvatar(AvatarImage image) => _updateOwnRecord(
+    files: [
+      http.MultipartFile.fromBytes(
+        'avatar',
+        image.bytes,
+        filename: 'avatar.${image.extension}',
+      ),
+    ],
+  );
+
+  Future<AuthUser> _updateOwnRecord({
+    Map<String, dynamic> body = const {},
+    List<http.MultipartFile> files = const [],
   }) async {
     final recordId = _client.authStore.record?.id ?? '';
     if (recordId.isEmpty) {
@@ -119,10 +140,7 @@ class PocketBaseAuthRepository implements AuthRepository {
     try {
       final record = await _client
           .collection('users')
-          .update(
-            recordId,
-            body: {'display_name': displayName.trim(), 'bio': bio.trim()},
-          );
+          .update(recordId, body: body, files: files);
       // Mantiene sincronizada la sesión persistida con el perfil actualizado.
       _client.authStore.save(_client.authStore.token, record);
       return _mapRecord(record);
@@ -144,6 +162,11 @@ class PocketBaseAuthRepository implements AuthRepository {
       displayName: record.get<String>('display_name', ''),
       bio: record.get<String>('bio', ''),
       discoverable: record.get<bool>('discoverable', true),
+      avatarUrl: avatarUrl(
+        _client,
+        record.id,
+        record.get<String>('avatar', ''),
+      ),
     );
   }
 }
