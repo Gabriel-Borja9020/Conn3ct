@@ -84,3 +84,45 @@ Antes de guardar una dirección se comprueba que responde. Cambiarla cierra la s
 | `image_picker` | 1.2 | Foto de perfil |
 | `http` | 1.7 | Límite de espera y subida de archivos |
 | `unicode_emojis`, `material_ui` | 0.6, 1.1 | Interfaz |
+
+
+Instalar el entorno en otro equipo
+Solo usar la aplicación: copia la carpeta de Windows o instala el APK, abre Servidor en la bienvenida y escribe la IP de la laptop.
+Desarrollar:
+Instala Git, Flutter 3.50.3, Visual Studio Build Tools 2022 con C++ y, para Android, Android SDK 36 con JDK 17 o posterior.
+Activa el Modo para desarrolladores de Windows, necesario para los enlaces de los plugins.
+Clona el repositorio y ejecuta flutter pub get y flutter doctor.
+Servidor nuevo:
+Coloca pocketbase.exe 0.43.3 en una carpeta fuera de OneDrive.
+Copia ahí pb_data y pb_migrations del servidor actual, con ambos servidores detenidos. Las migraciones de este repositorio parten de una base existente y no crean las colecciones iniciales; para una base vacía, importa antes pb_schema.json desde el panel.
+Copia backend/pb_hooks/ en pb_hooks/ y backend/pb_migrations/ en pb_migrations/.
+Define la variable de usuario SERAPH_INVITATION_PEPPER con al menos 32 caracteres aleatorios. Conserva la anterior si migras datos.
+Ejecuta tool\start_pocketbase.ps1 -PocketBaseDir <carpeta> -RegisterAtLogon.
+Autoriza el puerto solo para la red local, en PowerShell como administrador:
+```powershell
+New-NetFirewallRule -DisplayName 'Conn3ct PocketBase' -Direction Inbound -Protocol TCP -LocalPort 8090 -RemoteAddress LocalSubnet -Action Allow
+```
+
+9. Compilar
+```powershell
+flutter build windows --release --dart-define=POCKETBASE_URL=http://IP_DE_LA_LAPTOP:8090
+flutter build apk --release --dart-define=POCKETBASE_URL=http://IP_DE_LA_LAPTOP:8090
+```
+
+Windows: distribuye completa la carpeta build/windows/x64/runner/Release/. Para equipos sin el entorno de Visual C++, añade msvcp140.dll, vcruntime140.dll y vcruntime140_1.dll desde VC/Redist/MSVC de las Build Tools.
+Android: build/app/outputs/flutter-apk/app-release.apk. Está firmado con la clave de depuración, válida para instalarlo a mano. Un APK compilado en otro equipo no actualizará al anterior; para publicarlo hace falta una clave propia.
+Ejecución y mantenimiento
+Arrancar el servidor: powershell -ExecutionPolicy Bypass -File tool\start_pocketbase.ps1. Con -RegisterAtLogon crea un acceso directo en la carpeta Inicio de Windows; borrarlo desactiva el arranque automático.
+Actualizar el servidor: detén PocketBase, copia pb_data, pb_hooks y pb_migrations a un respaldo, copia los archivos de backend/ y vuelve a arrancar. Actualiza el servidor antes que las aplicaciones.
+Pruebas:
+```powershell
+flutter analyze
+flutter test
+```
+
+Las dos pruebas siguientes crean cuentas y mensajes. Úsalas solo con un PocketBase temporal, nunca con el real:
+```powershell
+node backend/test/integration.mjs http://127.0.0.1:8097
+$env:SERAPH_TEST_SERVER='http://127.0.0.1:8097'; flutter test test/live_server_test.dart
+```
+
