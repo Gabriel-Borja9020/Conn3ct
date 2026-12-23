@@ -69,7 +69,8 @@ lib/
     chat_demo/         Muestra interna sin conexión, no enlazada en la interfaz
 backend/
   pb_hooks/            Rutas y validaciones del servidor
-  pb_migrations/       Cambios de esquema
+  pb_migrations/       Crean y actualizan la base de datos
+  pb_collections.json  Esquema vigente, solo para consulta
   test/integration.mjs Prueba del servidor con tres usuarios
   lib/                 Utilidades Dart puras, no usadas por la aplicación
 tool/                  Arranque del servidor y comprobaciones manuales
@@ -123,7 +124,7 @@ El latido mide si **el servidor responde**, no si hay Wi-Fi. Si falla, aparece u
 
 ```mermaid
 erDiagram
-  users ||--o{ conversations : participa
+  users }|--o{ conversations : "participants"
   users ||--o{ contacts : "user_a / user_b"
   users ||--o| presence : tiene
   conversations ||--o{ messages : contiene
@@ -131,6 +132,9 @@ erDiagram
   users ||--o{ messages : envía
   conversations ||--o{ conversation_members : reservado
   users ||--o{ conversation_members : reservado
+  invitations {
+    text created_by "id del emisor, sin relación"
+  }
 ```
 
 | Colección | Campos principales | Acceso de clientes |
@@ -145,7 +149,7 @@ erDiagram
 
 `avatar` admite JPG, PNG o GIF de hasta 5 MB y genera miniaturas de 200×200. El archivo es accesible para quien conozca su dirección, que incluye un nombre aleatorio.
 
-`pb_schema.json` es la exportación original. El esquema vigente es el resultado de aplicar todas las migraciones.
+`pb_schema.json` es la exportación original y está desactualizada. El esquema vigente está en `backend/pb_collections.json` y lo crean las migraciones.
 
 ## 7. Tecnologías
 
@@ -171,18 +175,33 @@ erDiagram
 2. Activa el Modo para desarrolladores de Windows, necesario para los enlaces de los plugins.
 3. Clona el repositorio y ejecuta `flutter pub get` y `flutter doctor`.
 
-**Servidor nuevo:**
+**Servidor nuevo y vacío:** no hay que crear colecciones a mano ni importar nada. Las migraciones crean toda la base de datos en el primer arranque.
 
-1. Coloca `pocketbase.exe` 0.43.3 en una carpeta fuera de OneDrive.
-2. Copia ahí `pb_data` y `pb_migrations` del servidor actual, con ambos servidores detenidos. Las migraciones de este repositorio parten de una base existente y no crean las colecciones iniciales; para una base vacía, importa antes `pb_schema.json` desde el panel.
-3. Copia `backend/pb_hooks/` en `pb_hooks/` y `backend/pb_migrations/` en `pb_migrations/`.
-4. Define la variable de usuario `SERAPH_INVITATION_PEPPER` con al menos 32 caracteres aleatorios. Conserva la anterior si migras datos.
-5. Ejecuta `tool\start_pocketbase.ps1 -PocketBaseDir <carpeta> -RegisterAtLogon`.
-6. Autoriza el puerto solo para la red local, en PowerShell como administrador:
+1. Descarga PocketBase 0.43.3 de su [página oficial](https://github.com/pocketbase/pocketbase/releases/tag/v0.43.3) y coloca `pocketbase.exe` en una carpeta nueva fuera de OneDrive, por ejemplo `C:\PocketBase`.
+2. Copia a esa carpeta `backend/pb_hooks` y `backend/pb_migrations` completas.
+3. Crea el secreto de las invitaciones, una sola vez:
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Environment]::SetEnvironmentVariable('SERAPH_INVITATION_PEPPER', [Convert]::ToBase64String($b), 'User')
+```
+
+4. Arranca el servidor desde la carpeta del repositorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\start_pocketbase.ps1 -PocketBaseDir C:\PocketBase -RegisterAtLogon
+```
+
+5. Autoriza el puerto solo para la red local, en PowerShell como administrador:
 
 ```powershell
 New-NetFirewallRule -DisplayName 'Conn3ct PocketBase' -Direction Inbound -Protocol TCP -LocalPort 8090 -RemoteAddress LocalSubnet -Action Allow
 ```
+
+La aplicación ya permite crear cuentas. La cuenta de administrador solo hace falta para abrir el panel, y PocketBase ofrece crearla en el primer arranque.
+
+**Trasladar el servidor actual:** haz lo mismo, pero antes de arrancar copia también `pb_data` con ambos servidores detenidos y conserva el valor anterior de `SERAPH_INVITATION_PEPPER`.
+
+**Sobre `backend/pb_collections.json`:** contiene las colecciones, reglas e índices actuales, sin registros ni secretos. Sirve para consultar el esquema o comparar otro servidor, no para instalar: no incluye la tabla interna que limita los intentos de registro, así que importarlo en lugar de usar las migraciones deja el registro sin funcionar. Tras añadir una migración, vuelve a exportarlo.
 
 ## 9. Compilar
 
