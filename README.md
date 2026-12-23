@@ -126,3 +126,11 @@ node backend/test/integration.mjs http://127.0.0.1:8097
 $env:SERAPH_TEST_SERVER='http://127.0.0.1:8097'; flutter test test/live_server_test.dart
 ```
 
+## Problemas frecuentes
+
+| **Síntoma** | **Causa probable** |
+|---|---|
+| Aviso «Sin conexión con el servidor» en todos los dispositivos | PocketBase detenido, laptop apagada o suspendida. |
+| Funciona en la laptop, pero no en los demás dispositivos | Cortafuegos, otra red Wi-Fi o servidor escuchando solo en `127.0.0.1`. |
+| Dejó de funcionar tras reiniciar el router | Cambió la IP de la laptop. Actualízala en **Servidor** o resérvala en el router. |
+
