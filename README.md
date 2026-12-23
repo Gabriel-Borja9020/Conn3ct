@@ -2,6 +2,10 @@
 
 Aplicación de mensajería para Android y Windows desarrollada con Flutter. La [documentación técnica](Arquitectura/DOCUMENTACION_TECNICA.md) explica la arquitectura, la instalación, la compilación y el mantenimiento. Las especificaciones originales se encuentran en [Arquitectura](Arquitectura/README.md).
 
+## Descargas
+
+Los instaladores más recientes de Windows y Android están en [Releases](https://github.com/Gabriel-Borja9020/Conn3ct/releases/latest). En cada versión se publican ambos.
+
 ## Estado
 
 La aplicación incluye creación de cuentas abierta (sin invitación) y también registro con código de invitación, inicio de sesión, restauración y cierre de sesión contra PocketBase. La sesión se conserva en el almacenamiento seguro de la plataforma. La pantalla de conversaciones incorpora una barra para buscar usuarios por identificador público, un botón de configuración que permite ver y editar el perfil propio y generar invitaciones personales con un código aleatorio de 9 dígitos válido durante 24 horas, y un chat directo con envío de mensajes en tiempo real, selector de emojis, reacciones y mensajes fijados, presencia de los contactos y foto de perfil. Al registrarse con un código, la cuenta queda vinculada a quien invitó mediante un contacto y una conversación directa. Al abrir el perfil público de un usuario encontrado en la búsqueda se puede pulsar **Enviar solicitud** para crear el contacto y la conversación directa y empezar a chatear. El chat de muestra con datos temporales se conserva como ruta interna.
