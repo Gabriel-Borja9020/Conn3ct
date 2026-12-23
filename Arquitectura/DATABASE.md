@@ -3,14 +3,7 @@
 
 ## 1. Estado del esquema
 
-El propietario del proyecto indica que las colecciones, campos y relaciones ya están definidas. Este documento NO reemplaza ese esquema ni autoriza a reconstruirlo.
-
-Antes de implementar:
-1. Obtener el export/configuración real de PocketBase o una descripción completa de colecciones, campos, tipos, relaciones, índices y API Rules.
-2. Comparar el esquema real con los requisitos de `PROJECT_SPEC.md`.
-3. Registrar aquí los nombres reales.
-4. No crear ni renombrar campos por suposiciones.
-5. Solicitar aprobación antes de cualquier migración estructural.
+Este documento registra los requisitos del esquema y las decisiones tomadas en cada etapa. El modelo vigente está en `DOCUMENTACION_TECNICA.md` §6 y lo crean las migraciones de `backend/pb_migrations`.
 
 ## 2. Áreas que el esquema debe cubrir
 
@@ -98,4 +91,3 @@ Toda migración debe:
 - Poder probarse en un entorno separado.
 - Incluir procedimiento de reversión cuando sea viable.
 - Ser aprobada por el propietario antes de ejecutarse.
-

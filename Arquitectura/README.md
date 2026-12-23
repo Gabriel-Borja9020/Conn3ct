@@ -17,16 +17,6 @@ Para saber cómo funciona la versión actual, lee `DOCUMENTACION_TECNICA.md`. Lo
 9. `TESTING.md` — pruebas y criterios de aceptación.
 10. `CONTACTS_SPEC.txt` — modelo de datos de los contactos.
 
-## Importante: esquema de base de datos existente
+## Esquema de la base de datos
 
-El propietario del proyecto indica que el diseño de las colecciones y relaciones de PocketBase ya está definido. Por tanto:
-
-- No crear, renombrar, eliminar ni modificar colecciones o campos por iniciativa propia.
-- Antes de implementar repositorios, reglas o migraciones, inspeccionar el esquema real entregado por el propietario.
-- Documentar cualquier diferencia entre este contrato y el esquema real.
-- Proponer cambios únicamente si existe una necesidad técnica demostrable y esperar aprobación explícita.
-- `DATABASE.md` es un contrato de revisión, no una nueva definición de esquema.
-
-## Estado
-
-Documentación base preparada. La implementación queda condicionada a validar el esquema real de PocketBase, las versiones concretas de Flutter/Dart/PocketBase y el despliegue del servidor.
+Las migraciones de `backend/pb_migrations` crean y actualizan las colecciones. Cualquier cambio del esquema se hace con una migración nueva y sigue la política de `DATABASE.md` §6.
