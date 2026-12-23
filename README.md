@@ -70,20 +70,18 @@ Seraph Conn3ct es una aplicación de mensajería multiplataforma desarrollada co
 ```mermaid
 flowchart TB
     A["Aplicación Flutter"]
-    B["PocketBase"]
-    C["API nativa"]
-    D["Rutas personalizadas /api/seraph/*"]
-    E[("Base de datos")]
-    F["Suscripciones en tiempo real"]
-
+    subgraph B["PocketBase"]
+        C["API nativa"]
+        D["Rutas personalizadas /api/seraph/*"]
+        F["Suscripciones en tiempo real"]
+        E[("Base de datos SQLite")]
+    end
     A --> C
     A --> D
-    A <-->|"Eventos"| F
+    F -->|"Eventos"| A
     C --> E
     D --> E
-    B --- C
-    B --- D
-    B --- F
+    E -->|"Cambios"| F
 ```
 
 ## Instalación y desarrollo
@@ -146,11 +144,15 @@ Ejemplo:
 flutter run -d windows --dart-define=POCKETBASE_URL=http://127.0.0.1:8090
 ```
 
+En un teléfono, `127.0.0.1` apunta al propio teléfono. Usa la IP del equipo donde se ejecuta PocketBase, por ejemplo `http://192.168.1.10:8090`.
+
 Para ejecutar PocketBase en una red local, utiliza:
 
 ```powershell
-.\tool\start_pocketbase.ps1
+.\tool\start_pocketbase.ps1 -PocketBaseDir C:\PocketBase
 ```
+
+Cambia `C:\PocketBase` por la carpeta donde está tu `pocketbase.exe`.
 
 **Importante:** el servidor necesita sus hooks, migraciones y configuración inicial. Consulta la [documentación técnica](Arquitectura/DOCUMENTACION_TECNICA.md) antes de instalarlo o actualizarlo.
 
