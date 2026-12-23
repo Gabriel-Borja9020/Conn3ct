@@ -40,10 +40,6 @@ La persistencia de sesión usa `flutter_secure_storage` 11.2.0. En Windows, `win
 
 Para comprobar la respuesta del servidor desde el SDK, ejecuta `dart --packages=.dart_tool/package_config.json tool/check_pocketbase.dart` después de `flutter pub get`.
 
-Para probar el flujo real de registro, inicio de sesión, restauración y cierre de sesión contra PocketBase, define las variables `SERAPH_TEST_EMAIL`, `SERAPH_TEST_PASSWORD`, `SERAPH_TEST_DISPLAY_NAME` y `SERAPH_TEST_PUBLIC_ID` y ejecuta `dart --packages=.dart_tool/package_config.json tool/check_auth.dart`. La herramienta no imprime tokens ni contraseñas.
-
-Para comprobar la búsqueda de usuarios y la emisión de invitaciones contra PocketBase con una cuenta ya registrada, define `SERAPH_TEST_EMAIL`, `SERAPH_TEST_PASSW` y `SERAPH_TEST_PUBLIC_ID` y ejecuta `dart --packages=.dart_tool/package_config.json tool/check_user_features.dart`. La herramienta no imprime tokens, contraseñas ni el código de invitación.
-
 ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
