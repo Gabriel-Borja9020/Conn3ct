@@ -79,7 +79,12 @@ class MessageBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: mine ? const Color(0xffd9f2ee) : Colors.white,
           border: Border.all(color: SeraphDesign.line),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 16),
+          ),
         ),
         child: Column(
           crossAxisAlignment: mine

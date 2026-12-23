@@ -34,25 +34,31 @@ class ChatView extends ConsumerWidget {
 
     return Column(
       children: [
-        ListTile(
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onBack != null)
-                IconButton(
-                  tooltip: 'Conversaciones',
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back),
-                ),
-              PresenceAvatar(conversation: conversation),
-            ],
+        Material(
+          color: Colors.white,
+          child: ListTile(
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (onBack != null)
+                  IconButton(
+                    tooltip: 'Conversaciones',
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                PresenceAvatar(conversation: conversation),
+              ],
+            ),
+            title: Text(
+              conversation.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              presence.label,
+              key: const ValueKey('peer-presence'),
+            ),
           ),
-          title: Text(
-            conversation.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(presence.label, key: const ValueKey('peer-presence')),
         ),
         const Divider(height: 1),
         PinnedMessages(
@@ -61,11 +67,17 @@ class ChatView extends ConsumerWidget {
           onUnpin: controller.togglePinned,
         ),
         Expanded(
-          child: _History(
-            state: state,
-            controller: controller,
-            currentUserId: currentUserId,
-            conversation: conversation,
+          child: ColoredBox(
+            color: SeraphDesign.paper,
+            child: CustomPaint(
+              painter: const _HistoryBackground(),
+              child: _History(
+                state: state,
+                controller: controller,
+                currentUserId: currentUserId,
+                conversation: conversation,
+              ),
+            ),
           ),
         ),
         if (state.error != null)
@@ -78,10 +90,37 @@ class ChatView extends ConsumerWidget {
               ),
             ),
           ),
-        MessageComposer(sending: state.sending, onSend: controller.send),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: SeraphDesign.line)),
+          ),
+          child: MessageComposer(
+            sending: state.sending,
+            onSend: controller.send,
+          ),
+        ),
       ],
     );
   }
+}
+
+/// A quiet dot pattern echoes the welcome artwork.
+class _HistoryBackground extends CustomPainter {
+  const _HistoryBackground();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xffdce9e9);
+    for (double y = 16; y < size.height; y += 24) {
+      for (double x = 16; x < size.width; x += 24) {
+        canvas.drawCircle(Offset(x, y), 1, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HistoryBackground oldDelegate) => false;
 }
 
 class _History extends StatelessWidget {

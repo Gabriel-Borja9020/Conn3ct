@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/seraph_design.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../server/presentation/server_dialog.dart';
 
@@ -133,8 +134,37 @@ class WelcomePage extends ConsumerWidget {
   }
 }
 
-class _SignalArtwork extends StatelessWidget {
+class _SignalArtwork extends StatefulWidget {
   const _SignalArtwork();
+
+  @override
+  State<_SignalArtwork> createState() => _SignalArtworkState();
+}
+
+class _SignalArtworkState extends State<_SignalArtwork> {
+  static const _images = [
+    'assets/branding/presentacion1.jpeg',
+    'assets/branding/presentacion2.jpeg',
+  ];
+
+  int _index = 0;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) {
+        setState(() => _index = (_index + 1) % _images.length);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -143,68 +173,14 @@ class _SignalArtwork extends StatelessWidget {
         aspectRatio: 1.05,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
-          child: const ColoredBox(
-            color: SeraphDesign.ink,
-            child: CustomPaint(painter: _SignalPainter()),
+          child: Image.asset(
+            _images[_index],
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
           ),
         ),
       ),
     );
   }
-}
-
-class _SignalPainter extends CustomPainter {
-  const _SignalPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    canvas.save();
-    canvas.scale(size.width / 400, size.height / 380);
-    final grid = Paint()..color = const Color(0xff24465b);
-    for (var x = 16.0; x < 400; x += 16) {
-      for (var y = 16.0; y < 380; y += 16) {
-        canvas.drawCircle(Offset(x, y), 1, grid);
-      }
-    }
-    // Offset contours trace two overlapping speech shapes.
-    void contours(Offset origin, Color color, bool mirrored) {
-      canvas.save();
-      canvas.translate(origin.dx, origin.dy);
-      if (mirrored) canvas.scale(-1, 1);
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.1
-        ..strokeJoin = StrokeJoin.round;
-      for (var i = 0; i < 7; i++) {
-        final d = i * 7.0;
-        final path = Path()
-          ..moveTo(30 + d, 0 + d)
-          ..lineTo(144 - d, 0 + d)
-          ..quadraticBezierTo(174 - d, d, 174 - d, 30 + d)
-          ..lineTo(174 - d, 76 - d)
-          ..quadraticBezierTo(174 - d, 106 - d, 144 - d, 106 - d)
-          ..lineTo(67, 106 - d)
-          ..lineTo(26 + d, 132 - d)
-          ..lineTo(26 + d, 104 - d)
-          ..quadraticBezierTo(d, 100 - d, d, 76 - d)
-          ..lineTo(d, 30 + d)
-          ..quadraticBezierTo(d, d, 30 + d, d)
-          ..close();
-        paint.color = color.withValues(alpha: 1 - i * 0.075);
-        canvas.drawPath(path, paint);
-      }
-      canvas.restore();
-    }
-
-    contours(const Offset(43, 78), SeraphDesign.aqua, false);
-    contours(const Offset(358, 181), const Color(0xff62a9d2), true);
-    final dot = Paint()..color = SeraphDesign.aqua;
-    canvas.drawCircle(const Offset(57, 312), 4, dot);
-    canvas.drawCircle(const Offset(344, 59), 4, dot);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignalPainter oldDelegate) => false;
 }

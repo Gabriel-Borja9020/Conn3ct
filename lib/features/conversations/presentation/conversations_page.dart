@@ -14,7 +14,6 @@ import 'widgets/chat_view.dart';
 import 'widgets/connection_banner.dart';
 import 'widgets/conversation_list.dart';
 
-/// Pantalla principal: búsqueda, lista de conversaciones y chat abierto.
 class ConversationsPage extends ConsumerStatefulWidget {
   const ConversationsPage({super.key});
 
@@ -59,7 +58,6 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         (search) => search.phase != UserSearchPhase.idle,
       ),
     );
-    // La lista aporta la versión más reciente del nombre y la foto.
     final selected =
         ref.watch(
           conversationListControllerProvider.select(
@@ -67,108 +65,119 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           ),
         ) ??
         _selected;
+
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          onPressed: () => context.go('/'),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: const Text('Conversaciones'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Column(
           children: [
             const ConnectionBanner(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('user-search-field'),
-                      controller: _searchController,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.search,
-                      onChanged: (value) => ref
-                          .read(userSearchControllerProvider.notifier)
-                          .onQueryChanged(value),
-                      decoration: InputDecoration(
-                        labelText: 'Buscar usuarios',
-                        hintText: 'Identificador público',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _searchController,
-                          builder: (context, value, _) {
-                            if (value.text.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return IconButton(
-                              tooltip: 'Limpiar búsqueda',
-                              onPressed: _clearSearch,
-                              icon: const Icon(Icons.clear),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    key: const ValueKey('settings-button'),
-                    tooltip: 'Configuración',
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const SettingsDialog(),
-                    ),
-                    icon: const Icon(Icons.settings_outlined),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
             Expanded(
-              child: searching
-                  ? UserSearchPanel(
-                      onConversationStarted: _handleConversationStarted,
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final wide = constraints.maxWidth >= 760;
-                        final list = ConversationList(
-                          selectedId: selected?.id,
-                          onSelected: (conversation) =>
-                              setState(() => _selected = conversation),
-                        );
-                        final chat = selected == null
-                            ? const _ConversationPlaceholder()
-                            : ChatView(
-                                key: ValueKey(selected.id),
-                                conversation: selected,
-                                onBack: wide
-                                    ? null
-                                    : () => setState(() => _selected = null),
-                              );
-                        if (wide) {
-                          return Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 760;
+                  final sidebar = ColoredBox(
+                    color: Colors.white,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 16, 8, 8),
+                          child: Row(
                             children: [
-                              SizedBox(width: 320, child: list),
-                              const VerticalDivider(width: 1),
-                              Expanded(child: chat),
+                              IconButton(
+                                tooltip: 'Volver',
+                                onPressed: () => context.go('/'),
+                                icon: const Icon(Icons.arrow_back),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Conversaciones',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Actualizar',
+                                onPressed: _refresh,
+                                icon: const Icon(Icons.refresh),
+                              ),
+                              IconButton(
+                                key: const ValueKey('settings-button'),
+                                tooltip: 'Configuración',
+                                onPressed: () => showDialog<void>(
+                                  context: context,
+                                  builder: (_) => const SettingsDialog(),
+                                ),
+                                icon: const Icon(Icons.settings_outlined),
+                              ),
                             ],
-                          );
-                        }
-                        return selected == null ? list : chat;
-                      },
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: TextField(
+                            key: const ValueKey('user-search-field'),
+                            controller: _searchController,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.search,
+                            onChanged: (value) => ref
+                                .read(userSearchControllerProvider.notifier)
+                                .onQueryChanged(value),
+                            decoration: InputDecoration(
+                              hintText: 'Buscar usuarios',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon:
+                                  ValueListenableBuilder<TextEditingValue>(
+                                    valueListenable: _searchController,
+                                    builder: (context, value, _) =>
+                                        value.text.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : IconButton(
+                                            tooltip: 'Limpiar búsqueda',
+                                            onPressed: _clearSearch,
+                                            icon: const Icon(Icons.clear),
+                                          ),
+                                  ),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        Expanded(
+                          child: searching
+                              ? UserSearchPanel(
+                                  onConversationStarted:
+                                      _handleConversationStarted,
+                                )
+                              : ConversationList(
+                                  selectedId: selected?.id,
+                                  onSelected: (conversation) =>
+                                      setState(() => _selected = conversation),
+                                ),
+                        ),
+                      ],
                     ),
+                  );
+                  final chat = selected == null
+                      ? const _ConversationPlaceholder()
+                      : ChatView(
+                          key: ValueKey(selected.id),
+                          conversation: selected,
+                          onBack: wide
+                              ? null
+                              : () => setState(() => _selected = null),
+                        );
+                  if (!wide) return selected == null ? sidebar : chat;
+                  return Row(
+                    children: [
+                      SizedBox(width: 350, child: sidebar),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: chat),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         ),
@@ -182,29 +191,32 @@ class _ConversationPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.forum_outlined,
-              size: 44,
-              color: SeraphDesign.ocean,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Selecciona una conversación.',
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Aquí verás su historial de mensajes.',
-              textAlign: TextAlign.center,
-            ),
-          ],
+    return ColoredBox(
+      color: SeraphDesign.paper,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.forum_outlined,
+                size: 44,
+                color: SeraphDesign.ocean,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Selecciona una conversación',
+                style: Theme.of(context).textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Aquí verás su historial de mensajes.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );
