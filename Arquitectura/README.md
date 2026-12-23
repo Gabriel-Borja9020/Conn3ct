@@ -15,6 +15,7 @@ Para saber cómo funciona la versión actual, lee `DOCUMENTACION_TECNICA.md`. Lo
 7. `OFFLINE_SYNC.md` — cola local y sincronización.
 8. `UI_UX.md` — experiencia Android y Windows.
 9. `TESTING.md` — pruebas y criterios de aceptación.
+10. `CONTACTS_SPEC.txt` — modelo de datos de los contactos.
 
 ## Importante: esquema de base de datos existente
 

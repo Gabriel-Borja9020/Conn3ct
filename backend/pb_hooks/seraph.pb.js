@@ -12,7 +12,7 @@
 // - Validation and consumption happen only on the server, atomically inside a
 //   transaction. Flutter never reads or writes the invitations collection.
 // - Registration is open to any person without an invitation, per the product
-//   decision in Arquitectura/PROJECT_SPEC.md. The
+//   decision in Arquitectura/PROJECT_SPEC.md §3.1. The
 //   server validates every field, enforces unique email/public_id and creates
 //   the auth record atomically.
 //
