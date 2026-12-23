@@ -47,3 +47,23 @@ La cabecera de conversaciones incluye la barra **Buscar usuarios** y el botón *
 
 - La búsqueda se hace por identificador público (se normalizan `@`, mayúsculas y espacios), espera 350 ms entre pulsaciones, pagina de 5 en 5 y contempla estados de carga, vacío, error y reintento. Al tocar un resultado se muestra su perfil público sin correo ni datos privados. El perfil incluye el botón **Enviar solicitud**: al pulsarlo se crea el contacto y la conversación directa (o se recupera si ya existe) y la aplicación abre el chat con esa persona. La otra persona recibe la conversación nueva en tiempo real.
 - **Configuración** abre un diálogo con dos secciones. **Mi perfil** muestra la foto, el nombre visible, el identificador público, el correo y la biografía de la sesión actual, permite cambiar la foto (JPG, PNG o GIF de hasta 5 MB), y el botón **Editar perfil** permite cambiar solo el nombre visible (1–40 caracteres) y la biografía (vacía o de 4 a 160 caracteres) mediante `PATCH /api/collections/users/records/{id}`; el servidor rechaza cambios en el identificador público, el correo y campos administrativos. La sección **Invitar a una persona** permite **Generar invitación**: se pide el código al servidor, la app muestra el código de 9 dígitos y su caducidad, y ofrece **Copiar invitación** para copiar al portapapeles un mensaje listo para compartir. La app no guarda ni registra el código. En **Crear cuenta**, el botón **Tengo un código** muestra un campo para escribir el código de 9 dígitos; al crear la cuenta, la invitación se consume y la persona queda vinculada con quien la invitó. Sin código, el registro sigue siendo abierto.
+- ----------------------------------------------------------------------------------------------------------------------------------------------------------
+Comunicación con PocketBase
+Operación
+Vía
+Iniciar sesión, renovarla, editar perfil y subir foto
+API nativa de users
+Leer mensajes y mensajes fijados
+API nativa de messages, según sus reglas
+Leer presencia
+API nativa de presence, según sus reglas
+Registro, conversaciones con perfil, búsqueda, invitaciones
+Rutas /api/seraph/*
+Enviar, reaccionar, fijar, solicitar contacto, latido
+Rutas /api/seraph/*
+Novedades
+Suscripciones a conversations, messages y presence
+
+La dirección se resuelve así: la guardada en el dispositivo (botón Servidor de la bienvenida), si no la fijada al compilar con POCKETBASE_URL, y si no http://127.0.0.1:8090. Antes de guardar una dirección se comprueba que responde. Cambiarla cierra la sesión.
+Las peticiones esperan la respuesta 30 segundos como máximo; el latido, 8.
+
