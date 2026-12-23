@@ -70,3 +70,17 @@ Antes de guardar una dirección se comprueba que responde. Cambiarla cierra la s
 **Tiempos de espera:**
 - Peticiones: 30 segundos como máximo.
 - Latido (heartbeat): 8 segundos.
+
+## Tecnologías
+
+| **Componente** | **Versión** | **Uso** |
+|---|---|---|
+| Flutter / Dart | 3.50.3 / 3.14.3 | Aplicación |
+| PocketBase | 0.43.3 | Servidor |
+| `pocketbase` | 0.26 | SDK |
+| `flutter_riverpod` | 3.5 | Estado e inyección |
+| `go_router` | 18.2 | Navegación |
+| `flutter_secure_storage` | 11.2 | Sesión y servidor |
+| `image_picker` | 1.2 | Foto de perfil |
+| `http` | 1.7 | Límite de espera y subida de archivos |
+| `unicode_emojis`, `material_ui` | 0.6, 1.1 | Interfaz |
